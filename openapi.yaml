@@ -33,6 +33,9 @@ paths:
         - Profil SDM
       security:
         - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/SimulateAuditFail'  
       requestBody:
         required: true
         content:
@@ -128,6 +131,9 @@ paths:
         - Profil SDM
       security:
         - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/SimulateAuditFail'
       requestBody:
         required: true
         content:
@@ -183,7 +189,46 @@ paths:
         '404':
           $ref: '#/components/responses/404NotFound'
 
+  /audit-logs:
+    get:
+      summary: Ambil Riwayat Jejak Audit
+      tags:
+        - Jejak Audit
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Daftar riwayat audit berhasil diambil.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AuditLog'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+
 components:
+  parameters:
+    CorrelationId:
+      name: x-correlation-id
+      in: header
+      required: false
+      schema:
+        type: string
+      example: 7f6e5d4c-3b2a-1908-7f6e-5d4c3b2a1908
+
+    SimulateAuditFail:
+      name: x-simulate-audit-fail
+      in: header
+      required: false
+      description: Header untuk pengujian simulasi kegagalan pencatatan audit.
+      schema:
+        type: boolean
+        default: false
+
   securitySchemes:
     BearerAuth:
       type: http
@@ -191,6 +236,37 @@ components:
       bearerFormat: JWT
 
   schemas:
+    Role:
+      type: string
+      enum:
+        - COO
+        - ADMIN
+        - EMPLOYEE
+        - SPECIALIST
+
+    AuditLog:
+      type: object
+      properties:
+        waktu:
+          type: string
+          format: date-time
+        pelaku:
+          type: string
+        aksi:
+          type: string
+        idObjek:
+          type: string
+        sebelum:
+          type: object
+          nullable: true
+          additionalProperties: true
+        sesudah:
+          type: object
+          nullable: true
+          additionalProperties: true
+        correlationId:
+          type: string
+
     SDMProfile:
       type: object
       properties:
