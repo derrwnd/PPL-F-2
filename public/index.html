@@ -33,6 +33,7 @@
       <nav id="navCOO" class="space-y-1.5 text-sm">
         <button onclick="showScreen('UI-K02-01')" id="menuSDM" class="w-full text-left px-3.5 py-2.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition sidebar-active">Master SDM</button>
         <button onclick="showScreen('UI-K02-04')" id="menuJabatan" class="w-full text-left px-3.5 py-2.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition">Master Jabatan</button>
+        <button onclick="showScreen('UI-AUDIT')" id="menuAudit" class="hidden w-full text-left px-3.5 py-2.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition">Jejak Audit</button>
       </nav>
 
       <nav id="navKaryawan" class="space-y-1.5 text-sm hidden">
@@ -42,8 +43,9 @@
 
     <!-- Header Config Token -->
     <div class="pt-4 border-t border-slate-800 text-xs">
-      <div class="text-[10px] text-slate-400 mb-1">Token Auth:</div>
-      <input type="text" id="tokenInput" value="token-coo" class="w-full bg-slate-900 text-amber-300 text-[11px] px-2 py-1 rounded border border-slate-700 font-mono">
+      <label for="tokenInput" class="block text-[10px] text-slate-400 mb-1">JWT Token (dari F-1):</label>
+      <input type="password" id="tokenInput" autocomplete="off" spellcheck="false" placeholder="Tempel token JWT F-1" class="w-full bg-slate-900 text-amber-300 text-[11px] px-2 py-1 rounded border border-slate-700 font-mono">
+      <p id="tokenStatus" class="text-[9px] text-slate-500 mt-1">Disimpan di browser ini.</p>
     </div>
   </aside>
 
@@ -131,10 +133,10 @@
           <div class="grid grid-cols-3 gap-2 text-xs">
             <span class="text-slate-400">ID Profil (employeeId):</span>
             <span id="detEmployeeId" class="col-span-2 font-mono font-semibold text-slate-800">-</span>
-            
+
             <span class="text-slate-400">No. Pegawai:</span>
             <span id="detNoIdentitas" class="col-span-2 font-semibold text-slate-800">-</span>
-            
+
             <span class="text-slate-400">Nama Lengkap:</span>
             <span id="detNama" class="col-span-2 font-semibold text-slate-800">-</span>
 
@@ -248,8 +250,7 @@
                 <option value="Karyawan">Karyawan</option>
                 <option value="Kontrak">Kontrak</option>
                 <option value="Tenaga Ahli">Tenaga Ahli</option>
-                <option value="Komisaris">Komisaris</option>
-                <option value="Direksi">Direksi</option>
+                <option value="Magang">Magang</option>
                 <option value="Mitra">Mitra</option>
               </select>
             </div>
@@ -319,8 +320,7 @@
               <option value="Kontrak">Kontrak</option>
               <option value="Karyawan">Karyawan</option>
               <option value="Tenaga Ahli">Tenaga Ahli</option>
-              <option value="Komisaris">Komisaris</option>
-              <option value="Direksi">Direksi</option>
+              <option value="Magang">Magang</option>
               <option value="Mitra">Mitra</option>
             </select>
           </div>
@@ -496,6 +496,39 @@
       </div>
     </section>
 
+    <!-- UI-AUDIT: JEJAK AUDIT (COO / ADMIN) -->
+    <section id="UI-AUDIT" class="space-y-6 hidden">
+      <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+          <div>
+            <h3 class="text-2xl font-bold text-slate-900">Jejak Audit</h3>
+            <p class="text-xs text-slate-500 mt-1">Riwayat perubahan data pada sistem.</p>
+          </div>
+          <button onclick="loadAuditLogs()" class="bg-indigo-950 hover:bg-slate-900 text-white text-xs px-4 py-2.5 rounded-lg font-semibold transition">Muat Ulang</button>
+        </div>
+
+        <div class="overflow-x-auto rounded-lg border border-slate-200">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-indigo-950 text-white font-semibold">
+              <tr>
+                <th class="py-3 px-4">Waktu</th>
+                <th class="py-3 px-4">Pelaku</th>
+                <th class="py-3 px-4">Aksi</th>
+                <th class="py-3 px-4">ID Objek</th>
+                <th class="py-3 px-4">Sebelum → Sesudah</th>
+                <th class="py-3 px-4">Correlation ID</th>
+              </tr>
+            </thead>
+            <tbody id="auditLogsBody" class="divide-y divide-slate-200 text-slate-700">
+              <tr>
+                <td colspan="6" class="text-center py-6 text-slate-400">Buka tab untuk memuat riwayat audit.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
     <!-- ==================================================================== -->
     <!-- UI-K02-07: DIALOG KONFIRMASI HAPUS PROFIL (MODAL POPUP)             -->
     <!-- ==================================================================== -->
@@ -518,8 +551,8 @@
   <script>
     // Master State Data
     let masterJabatan = [
-      "Komisaris Utama", "Komisaris", "Chief Executive Officer", "Chief Technical Officer", 
-      "Chief Operational Officer", "Project Manager", "IOT Technician", "Junior Programmer", 
+      "Komisaris Utama", "Komisaris", "Chief Executive Officer", "Chief Technical Officer",
+      "Chief Operational Officer", "Project Manager", "IOT Technician", "Junior Programmer",
       "Akuntansi", "Pajak", "Karyalaksana", "Administrasi", "Middle Programmer"
     ];
 
@@ -533,19 +566,88 @@
 
     let activeSDM = currentSDMList[0];
 
+    // Token JWT F-1 disimpan di localStorage browser ini.
+    const TOKEN_STORAGE_KEY = 'f2.jwtToken';
+    // Jejak audit hanya boleh dibaca COO/ADMIN (sesuai requireCOOOrAdmin di backend).
+    const AUDIT_ROLES = ['COO', 'ADMIN'];
+
+    function readStoredToken() {
+      try { return localStorage.getItem(TOKEN_STORAGE_KEY) || ''; } catch { return ''; }
+    }
+
+    function storeToken(token) {
+      try { localStorage.setItem(TOKEN_STORAGE_KEY, token); } catch { /* mode privat: abaikan */ }
+    }
+
+    // Terima token yang ditempel dengan atau tanpa awalan "Bearer ".
+    function getToken() {
+      return document.getElementById('tokenInput').value.trim().replace(/^Bearer\s+/i, '');
+    }
+
+    // Membaca klaim JWT tanpa verifikasi (verifikasi tetap dilakukan server).
+    function decodeTokenClaims(token) {
+      try {
+        const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+        return JSON.parse(atob(part.padEnd(part.length + (4 - part.length % 4) % 4, '=')));
+      } catch {
+        return null;
+      }
+    }
+
+    function updateTokenState() {
+      const token = getToken();
+      const claims = token ? decodeTokenClaims(token) : null;
+      const role = claims && claims.roleCode ? String(claims.roleCode).toUpperCase() : null;
+      const status = document.getElementById('tokenStatus');
+
+      if (!token) {
+        status.textContent = 'Disimpan di browser ini.';
+      } else if (!claims) {
+        status.textContent = 'Format token tidak dikenali.';
+      } else {
+        const expired = claims.exp && claims.exp * 1000 < Date.now();
+        status.textContent = `Peran: ${role || '-'}${expired ? ' · token kedaluwarsa' : ''}`;
+      }
+
+      // Menu Jejak Audit hanya tampil untuk token COO/ADMIN.
+      const canAudit = AUDIT_ROLES.includes(role);
+      document.getElementById('menuAudit').classList.toggle('hidden', !canAudit);
+      if (!canAudit && !document.getElementById('UI-AUDIT').classList.contains('hidden')) {
+        showScreen('UI-K02-01');
+      }
+    }
+
+    // crypto.randomUUID hanya ada di konteks aman (https/localhost); sediakan cadangan.
+    function newCorrelationId() {
+      if (window.crypto && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+      return `ui-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
+    }
+
     // Navigation Handler
     function showScreen(screenId) {
-      const screens = ['UI-K02-01', 'UI-K02-02', 'UI-K02-03', 'UI-K02-04', 'UI-K02-05', 'UI-K02-06', 'UI-K02-08', 'UI-K02-09'];
+      const screens = ['UI-K02-01', 'UI-K02-02', 'UI-K02-03', 'UI-K02-04', 'UI-K02-05', 'UI-K02-06', 'UI-K02-08', 'UI-K02-09', 'UI-AUDIT'];
       screens.forEach(id => {
         const el = document.getElementById(id);
         if (el) el.classList.add('hidden');
       });
       document.getElementById(screenId).classList.remove('hidden');
 
+      // Sorot menu yang aktif
+      const menuByScreen = { 'UI-K02-01': 'menuSDM', 'UI-K02-04': 'menuJabatan', 'UI-AUDIT': 'menuAudit' };
+      if (menuByScreen[screenId]) {
+        Object.values(menuByScreen).forEach(id => {
+          document.getElementById(id).classList.toggle('sidebar-active', id === menuByScreen[screenId]);
+        });
+      }
+
       // Sync Titles
       if (screenId === 'UI-K02-01') document.getElementById('topBarTitle').innerText = 'Master SDM';
       if (screenId === 'UI-K02-04') document.getElementById('topBarTitle').innerText = 'Master Jabatan';
       if (screenId === 'UI-K02-08') document.getElementById('topBarTitle').innerText = 'Profil Saya';
+      if (screenId === 'UI-AUDIT') {
+        document.getElementById('topBarTitle').innerText = 'Jejak Audit';
+        loadAuditLogs();
+      }
     }
 
     function switchRole() {
@@ -553,22 +655,112 @@
       const navCOO = document.getElementById('navCOO');
       const navKaryawan = document.getElementById('navKaryawan');
       const badge = document.getElementById('roleBadge');
-      const tokenInput = document.getElementById('tokenInput');
 
       if (role === 'COO') {
         navCOO.classList.remove('hidden');
         navKaryawan.classList.add('hidden');
         badge.innerText = 'Peran: COO';
         badge.className = 'bg-indigo-100 text-indigo-800 text-xs px-3 py-1 rounded-full font-semibold border border-indigo-200';
-        tokenInput.value = 'token-coo';
         showScreen('UI-K02-01');
       } else {
         navCOO.classList.add('hidden');
         navKaryawan.classList.remove('hidden');
         badge.innerText = 'Peran: Karyawan';
         badge.className = 'bg-emerald-100 text-emerald-800 text-xs px-3 py-1 rounded-full font-semibold border border-emerald-200';
-        tokenInput.value = 'token-karyawan';
         showScreen('UI-K02-08');
+      }
+    }
+
+    function apiFetch(url, options = {}) {
+      const headers = new Headers(options.headers || {});
+      const token = getToken();
+      if (token) headers.set('Authorization', `Bearer ${token}`);
+      if (!headers.has('x-correlation-id')) headers.set('x-correlation-id', newCorrelationId());
+      return fetch(url, { ...options, headers });
+    }
+
+    function setAuditMessage(message, className = 'text-center py-6 text-slate-400') {
+      const tbody = document.getElementById('auditLogsBody');
+      const row = document.createElement('tr');
+      const cell = document.createElement('td');
+      cell.colSpan = 6;
+      cell.className = className;
+      cell.textContent = message;
+      row.appendChild(cell);
+      tbody.replaceChildren(row);
+    }
+
+    function displayAuditValue(value) {
+      if (value === null || value === undefined) return '—';
+      return typeof value === 'string' ? value : JSON.stringify(value);
+    }
+
+    async function loadAuditLogs() {
+      const tbody = document.getElementById('auditLogsBody');
+
+      if (location.protocol === 'file:') {
+        setAuditMessage('Halaman dibuka sebagai berkas. Buka lewat http://localhost:8080 agar bisa memanggil API.', 'text-center py-6 text-rose-600');
+        return;
+      }
+      if (!getToken()) {
+        setAuditMessage('Tempel token JWT COO/ADMIN dari F-1 di sidebar terlebih dahulu.');
+        return;
+      }
+
+      setAuditMessage('Memuat riwayat audit...');
+
+      try {
+        const response = await apiFetch('/api/v1/audit-logs');
+        let result = null;
+        try { result = await response.json(); } catch { /* respons bukan JSON */ }
+
+        if (!response.ok) {
+          const error = new Error((result && result.message) || `Permintaan gagal (${response.status}).`);
+          error.status = response.status;
+          error.detail = result && result.detail;
+          throw error;
+        }
+
+        if (!result || !Array.isArray(result.data)) {
+          throw new Error('Format respons audit tidak sesuai: properti data harus berupa array.');
+        }
+
+        if (result.data.length === 0) {
+          setAuditMessage('Belum ada riwayat audit.');
+          return;
+        }
+
+        tbody.replaceChildren();
+        result.data.forEach((log) => {
+          const row = document.createElement('tr');
+          row.className = 'hover:bg-slate-50';
+          const values = [
+            log.waktu ? new Date(log.waktu).toLocaleString('id-ID') : '—',
+            [log.actorId, log.actorRole].filter(Boolean).join(' · ') || '—',
+            log.aksi || '—',
+            log.objectId || '—',
+            `Sebelum: ${displayAuditValue(log.sebelum)}\nSesudah: ${displayAuditValue(log.sesudah)}`,
+            log.correlationId || '—',
+          ];
+
+          values.forEach((value) => {
+            const cell = document.createElement('td');
+            cell.className = 'py-3 px-4 align-top whitespace-pre-wrap break-words';
+            cell.textContent = value;
+            row.appendChild(cell);
+          });
+          tbody.appendChild(row);
+        });
+      } catch (error) {
+        console.error('Gagal memuat jejak audit:', error);
+        const status = error.status;
+        let message;
+        if (status === 401) message = 'Token tidak valid atau kedaluwarsa. Login ulang ke F-1 lalu tempel token baru.';
+        else if (status === 403) message = 'Akses ditolak. Jejak audit hanya untuk COO atau ADMIN.';
+        else if (status === 404) message = 'Endpoint /api/v1/audit-logs tidak ditemukan. Pastikan kode backend terbaru sudah di-pull dan server dijalankan ulang.';
+        else if (status) message = `Gagal memuat data audit (${status}): ${error.message}${error.detail ? ` — ${error.detail}` : ''}`;
+        else message = `Gagal menghubungi server: ${error.message}. Pastikan server F-2 berjalan di http://localhost:8080.`;
+        setAuditMessage(message, 'text-center py-6 text-rose-600');
       }
     }
 
@@ -623,6 +815,8 @@
       document.getElementById('detStatusKerja').innerText = activeSDM.status;
       document.getElementById('detKontak').innerText = `${activeSDM.telp} | ${activeSDM.email}`;
       document.getElementById('docHeaderTitle').innerText = `Dokumen dan Kelengkapan: ${activeSDM.no}`;
+      document.getElementById('statusSDMNama').innerText = `${activeSDM.nama} (${activeSDM.no})`;
+      document.getElementById('statusSDMSaatIni').innerText = activeSDM.status;
       showScreen('UI-K02-02');
     }
 
@@ -688,8 +882,9 @@
     // UI-K02-05: Status
     function handleSaveStatus(e) {
       e.preventDefault();
+      activeSDM.status = document.getElementById('statusBaruSelect').value;
       showToast('Status kerja berhasil diperbarui');
-      showScreen('UI-K02-02');
+      openDetail(activeSDM.id);
     }
 
     // UI-K02-07: Hapus / Arsip
@@ -699,10 +894,16 @@
       toggleModal('UI-K02-07', true);
     }
 
+    // Tombol Hapus di halaman Detail memakai profil yang sedang dibuka.
+    function triggerHapusProfil() {
+      openHapusDialog(activeSDM.id);
+    }
+
     function confirmHapusProfil() {
       toggleModal('UI-K02-07', false);
       activeSDM.isArsip = true;
       showToast('Profil sudah dipakai modul lain, sehingga diarsipkan dan tidak dihapus permanen.');
+      showScreen('UI-K02-01');
       loadDaftarSDM();
     }
 
@@ -713,15 +914,24 @@
       showScreen('UI-K02-08');
     }
 
+    let toastTimer;
     function showToast(msg) {
       const t = document.getElementById('toast');
       t.innerText = msg;
       t.className = 'mb-6 p-4 rounded-lg text-sm font-semibold shadow-sm bg-emerald-100 text-emerald-800 border border-emerald-200 block';
-      setTimeout(() => t.className = 'hidden', 3500);
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.className = 'hidden', 3500);
     }
 
     // Init
     document.addEventListener('DOMContentLoaded', () => {
+      const tokenInput = document.getElementById('tokenInput');
+      tokenInput.value = readStoredToken();
+      tokenInput.addEventListener('input', () => {
+        storeToken(getToken());
+        updateTokenState();
+      });
+      updateTokenState();
       loadDaftarSDM();
       renderMasterJabatan();
     });

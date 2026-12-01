@@ -1,0 +1,1115 @@
+{
+  "info": {
+    "name": "F-2 Master SDM — Pengujian Minggu 9 (TC-01–TC-09, AU-01–AU-06)",
+    "description": "Koleksi uji Modul F-2 Master SDM, Minggu 9.\n\nPrasyarat:\n1. F-1 berjalan: `node demo/local-server.js` di repo PPL_F1 (port 4100).\n2. F-2 berjalan: `npm run dev` (port 8080) dengan database dari `node database/setup.js`.\n\nJalankan berurutan (Collection Runner / `newman run`). Folder \"00 Setup\" login ke F-1 dan menyimpan token COO & EMPLOYEE ke variabel koleksi.\nProfil uji dibuat dengan nomor pegawai acak sehingga koleksi bisa dijalankan berulang.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080/api/v1"
+    },
+    {
+      "key": "f1BaseUrl",
+      "value": "http://127.0.0.1:4100"
+    },
+    {
+      "key": "cooUsername",
+      "value": "yuril.salsabila"
+    },
+    {
+      "key": "employeeUsername",
+      "value": "dwi.saputra"
+    },
+    {
+      "key": "demoPassword",
+      "value": "Password123!",
+      "description": "Password demo seed F-1 (bukan kredensial produksi)."
+    },
+    {
+      "key": "seedEmployeeId",
+      "value": "01929b4a-5f10-7a22-9d44-3c8f1b2e7a90",
+      "description": "SDM-2026-001 (seed)."
+    },
+    {
+      "key": "jabatanId",
+      "value": ""
+    },
+    {
+      "key": "tokenCoo",
+      "value": ""
+    },
+    {
+      "key": "tokenEmployee",
+      "value": ""
+    },
+    {
+      "key": "nomorBaru",
+      "value": ""
+    },
+    {
+      "key": "newEmployeeId",
+      "value": ""
+    },
+    {
+      "key": "archiveEmployeeId",
+      "value": ""
+    },
+    {
+      "key": "nomorRollback",
+      "value": ""
+    },
+    {
+      "key": "idemKey",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "00 Setup — Token riil F-1",
+      "item": [
+        {
+          "name": "Login COO (yuril.salsabila)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{f1BaseUrl}}/auth/login",
+              "host": [
+                "{{f1BaseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emailOrUsername\": \"{{cooUsername}}\",\n  \"password\": \"{{demoPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"roleCode COO\", () => pm.expect(b.roleCode).to.eql(\"COO\"));",
+                  "pm.collectionVariables.set(\"tokenCoo\", b.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login EMPLOYEE (dwi.saputra)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{f1BaseUrl}}/auth/login",
+              "host": [
+                "{{f1BaseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emailOrUsername\": \"{{employeeUsername}}\",\n  \"password\": \"{{demoPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"roleCode EMPLOYEE\", () => pm.expect(b.roleCode).to.eql(\"EMPLOYEE\"));",
+                  "pm.collectionVariables.set(\"tokenEmployee\", b.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ambil jabatanId",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenCoo}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/jabatan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "jabatan"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const jabatan = pm.response.json().data;",
+                  "pm.test(\"Daftar jabatan tidak kosong\", () => pm.expect(jabatan.length).to.be.above(0));",
+                  "pm.collectionVariables.set(\"jabatanId\", jabatan[0].jabatanId);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "TC — Fungsional Profil SDM",
+      "item": [
+        {
+          "name": "TC-01 Daftar profil SDM",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenCoo}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/sdm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sdm"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"Memuat total dan data\", () => { pm.expect(b.total).to.be.a(\"number\"); pm.expect(b.data).to.be.an(\"array\"); });",
+                  "pm.test(\"Profil arsip tidak ikut tampil\", () => pm.expect(b.data.every(r => r.isArsip === false)).to.be.true);",
+                  "pm.test(\"Header x-correlation-id dikembalikan\", () => pm.response.to.have.header(\"x-correlation-id\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC-02 Detail profil SDM + riwayat status",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenCoo}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/sdm/{{seedEmployeeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sdm",
+                "{{seedEmployeeId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json().data;",
+                  "pm.test(\"employeeId sesuai\", () => pm.expect(d.employeeId).to.eql(pm.collectionVariables.get(\"seedEmployeeId\")));",
+                  "pm.test(\"Memuat riwayatStatus\", () => pm.expect(d.riwayatStatus).to.be.an(\"array\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC-03 Tambah profil SDM valid (BR-01)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenCoo}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/sdm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sdm"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nomorPegawai\": \"{{nomorBaru}}\",\n  \"namaLengkap\": \"Pegawai Uji Minggu 9\",\n  \"jabatanId\": \"{{jabatanId}}\",\n  \"statusKerja\": \"Kontrak\",\n  \"email\": \"uji.minggu9@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const n = String(100 + Math.floor(Math.random() * 900));",
+                  "pm.collectionVariables.set(\"nomorBaru\", \"sdm-2026-\" + n);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"Nomor pegawai dinormalisasi kapital\", () => pm.expect(b.data.nomorPegawai).to.eql(pm.collectionVariables.get(\"nomorBaru\").toUpperCase()));",
+                  "pm.test(\"Audit tercatat\", () => pm.expect(b.audit.eventId).to.be.a(\"string\"));",
+                  "pm.collectionVariables.set(\"newEmployeeId\", b.data.employeeId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC-04 Tolak nomor pegawai duplikat (BR-01)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenCoo}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/sdm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sdm"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nomorPegawai\": \"SDM-2026-001\",\n  \"namaLengkap\": \"Duplikat\",\n  \"jabatanId\": \"{{jabatanId}}\",\n  \"statusKerja\": \"Karyawan\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Pesan duplikasi\", () => pm.expect(pm.response.json().message).to.include(\"sudah digunakan\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC-05 Tolak format nomor pegawai di luar rentang (BR-01)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenCoo}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/sdm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sdm"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nomorPegawai\": \"SDM-2026-000\",\n  \"namaLengkap\": \"Format Salah\",\n  \"jabatanId\": \"{{jabatanId}}\",\n  \"statusKerja\": \"Karyawan\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Pesan format tidak valid\", () => pm.expect(pm.response.json().message).to.include(\"tidak valid\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC-06 Tolak transisi ke status yang sama (BR-02)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenCoo}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/sdm/{{newEmployeeId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sdm",
+                "{{newEmployeeId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"statusBaru\": \"Kontrak\",\n  \"tanggalEfektif\": \"2026-12-02\",\n  \"alasanPerubahan\": \"Uji status sama\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Pesan transisi ditolak\", () => pm.expect(pm.response.json().message).to.include(\"Transisi ditolak\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC-07 Tolak ubah status tanpa alasan (BR-02)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenCoo}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/sdm/{{newEmployeeId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sdm",
+                "{{newEmployeeId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"statusBaru\": \"Karyawan\",\n  \"tanggalEfektif\": \"2026-12-02\",\n  \"alasanPerubahan\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Pesan field wajib\", () => pm.expect(pm.response.json().message).to.include(\"wajib diisi\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC-08 Arsipkan profil SDM (soft delete)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenCoo}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/sdm/{{archiveEmployeeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sdm",
+                "{{archiveEmployeeId}}"
+              ]
+            },
+            "description": "Pre-request membuat profil sekali pakai lalu request ini mengarsipkannya.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"alasan\": \"Uji pengarsipan TC-08\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const n = String(100 + Math.floor(Math.random() * 900));",
+                  "pm.sendRequest({",
+                  "  url: pm.collectionVariables.get(\"baseUrl\") + \"/sdm\",",
+                  "  method: \"POST\",",
+                  "  header: { \"Authorization\": \"Bearer \" + pm.collectionVariables.get(\"tokenCoo\"), \"Content-Type\": \"application/json\" },",
+                  "  body: { mode: \"raw\", raw: JSON.stringify({ nomorPegawai: \"SDM-2026-\" + n, namaLengkap: \"Profil Arsip Uji\", jabatanId: pm.collectionVariables.get(\"jabatanId\"), statusKerja: \"Mitra\" }) }",
+                  "}, (err, res) => { if (!err && res.code === 201) pm.collectionVariables.set(\"archiveEmployeeId\", res.json().data.employeeId); });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"isArsip = true\", () => pm.expect(pm.response.json().data.isArsip).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC-09 Referensi SDM antarmodul tanpa data sensitif",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenCoo}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/referensi/sdm/{{seedEmployeeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "referensi",
+                "sdm",
+                "{{seedEmployeeId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"Memuat field referensi\", () => pm.expect(b).to.include.keys(\"employeeId\", \"nomorPegawai\", \"namaLengkap\", \"jabatan\", \"statusKerja\"));",
+                  "pm.test(\"Tanpa data sensitif\", () => { pm.expect(b).to.not.have.property(\"rekeningBpjs\"); pm.expect(b).to.not.have.property(\"dokumenIdentitas\"); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "AU — Autentikasi, Otorisasi & Audit",
+      "item": [
+        {
+          "name": "AU-01 Ubah status valid tercatat di audit (BR-02)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenCoo}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-correlation-id",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/sdm/{{newEmployeeId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sdm",
+                "{{newEmployeeId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"statusBaru\": \"Karyawan\",\n  \"tanggalEfektif\": \"2026-12-02\",\n  \"alasanPerubahan\": \"Pengangkatan karyawan tetap\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"Status Kontrak -> Karyawan\", () => { pm.expect(b.data.statusLama).to.eql(\"Kontrak\"); pm.expect(b.data.statusBaru).to.eql(\"Karyawan\"); });",
+                  "pm.test(\"Audit memuat eventId & correlationId\", () => { pm.expect(b.audit.eventId).to.be.a(\"string\"); pm.expect(b.audit.correlationId).to.eql(pm.response.headers.get(\"x-correlation-id\")); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AU-02 Tolak mutasi oleh peran EMPLOYEE (403)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmployee}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/sdm/{{newEmployeeId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sdm",
+                "{{newEmployeeId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"statusBaru\": \"Mitra\",\n  \"tanggalEfektif\": \"2026-12-02\",\n  \"alasanPerubahan\": \"Percobaan tanpa hak\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AU-03a Tolak tanpa header Authorization (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/sdm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sdm"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AU-03b Tolak token asal / mock lama (401)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer token-coo"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/sdm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sdm"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AU-04a Baca jejak audit oleh COO",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenCoo}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/audit-logs?objectId={{newEmployeeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "audit-logs"
+              ],
+              "query": [
+                {
+                  "key": "objectId",
+                  "value": "{{newEmployeeId}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const rows = pm.response.json().data;",
+                  "pm.test(\"Ada catatan untuk profil uji\", () => pm.expect(rows.length).to.be.above(0));",
+                  "pm.test(\"Kolom audit lengkap\", () => pm.expect(rows[0]).to.include.keys(\"waktu\", \"actorId\", \"actorRole\", \"aksi\", \"objectId\", \"sebelum\", \"sesudah\", \"correlationId\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AU-04b Tolak baca jejak audit oleh EMPLOYEE (403)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmployee}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/audit-logs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "audit-logs"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AU-05a Kegagalan audit membatalkan transaksi (500)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenCoo}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-simulate-audit-fail",
+                "value": "true"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/sdm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sdm"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nomorPegawai\": \"{{nomorRollback}}\",\n  \"namaLengkap\": \"Uji Rollback\",\n  \"jabatanId\": \"{{jabatanId}}\",\n  \"statusKerja\": \"Magang\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const n = String(100 + Math.floor(Math.random() * 900));",
+                  "pm.collectionVariables.set(\"nomorRollback\", \"SDM-2026-\" + n);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 500\", () => pm.response.to.have.status(500));",
+                  "pm.test(\"Pesan rollback\", () => pm.expect(pm.response.json().message).to.include(\"dibatalkan\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AU-05b Verifikasi profil tidak tersimpan setelah rollback",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenCoo}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/sdm?includeArsip=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sdm"
+              ],
+              "query": [
+                {
+                  "key": "includeArsip",
+                  "value": "true"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const nomor = pm.collectionVariables.get(\"nomorRollback\");",
+                  "pm.test(\"Profil \" + nomor + \" tidak ada\", () => pm.expect(pm.response.json().data.some(r => r.nomorPegawai === nomor)).to.be.false);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AU-06a Kirim PATCH pertama dengan x-correlation-id",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenCoo}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-correlation-id",
+                "value": "{{idemKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/sdm/{{newEmployeeId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sdm",
+                "{{newEmployeeId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"statusBaru\": \"Tenaga Ahli\",\n  \"tanggalEfektif\": \"2026-12-02\",\n  \"alasanPerubahan\": \"Uji AU-06 idempotensi\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"idemKey\", \"req-idempoten-\" + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"correlationId dikembalikan sama\", () => pm.expect(pm.response.headers.get(\"x-correlation-id\")).to.eql(pm.collectionVariables.get(\"idemKey\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AU-06b Kirim ulang persis sama ditolak (409)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenCoo}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-correlation-id",
+                "value": "{{idemKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/sdm/{{newEmployeeId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sdm",
+                "{{newEmployeeId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"statusBaru\": \"Tenaga Ahli\",\n  \"tanggalEfektif\": \"2026-12-02\",\n  \"alasanPerubahan\": \"Uji AU-06 idempotensi\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Pesan sudah diproses\", () => pm.expect(pm.response.json().message).to.eql(\"Permintaan dengan correlationId ini sudah diproses.\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AU-06c Verifikasi audit_logs tidak ganda",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenCoo}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/audit-logs?objectId={{newEmployeeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "audit-logs"
+              ],
+              "query": [
+                {
+                  "key": "objectId",
+                  "value": "{{newEmployeeId}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const key = pm.collectionVariables.get(\"idemKey\");",
+                  "const hits = pm.response.json().data.filter(r => r.correlationId === key);",
+                  "pm.test(\"Tepat 1 baris untuk \" + key, () => pm.expect(hits.length).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

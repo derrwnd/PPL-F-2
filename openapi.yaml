@@ -1,136 +1,101 @@
 openapi: 3.0.3
 info:
+  license:
+    name: Internal - PT Anaheim Nimbus Universal
   title: API Master SDM dan Tenaga Ahli (Modul F-2)
-  description: Kontrak spesifikasi API resmi F-2 untuk ERP PT Anaheim Nimbus Universal.
-  version: 1.1.0
+  description: |
+    Kontrak spesifikasi API resmi F-2 untuk ERP PT Anaheim Nimbus Universal.
+
+    **Autentikasi:** semua endpoint memerlukan token JWT asli yang diterbitkan F-1
+    (`POST http://127.0.0.1:4100/auth/login`). Token ditandatangani HS256 dan
+    membawa klaim `accountId` dan `roleCode`. Mock token lama (`token-coo`,
+    `token-karyawan`) tidak lagi diterima.
+
+    **Correlation ID & idempotensi (AU-06):** setiap respons mengembalikan header
+    `x-correlation-id`. Pada operasi mutasi (POST/PATCH/DELETE), jika
+    `x-correlation-id` yang dikirim klien sudah tercatat di `audit_logs`,
+    permintaan ditolak 409 tanpa perubahan data maupun catatan audit ganda.
+  version: 1.2.0
 servers:
   - url: http://localhost:8080/api/v1
     description: Server Lokal Backend F-2
 
+security:
+  - BearerAuth: []
+
+tags:
+  - name: Profil SDM
+    description: Pengelolaan profil SDM dan tenaga ahli (BR-01, BR-02).
+  - name: Master Jabatan
+    description: Daftar pilihan jabatan.
+  - name: Referensi Antarmodul
+    description: Data SDM ringkas untuk modul lain, tanpa data sensitif.
+  - name: Jejak Audit
+    description: Catatan audit read-only untuk COO/ADMIN.
+
 paths:
-  /sdm:
+  /jabatan:
     get:
-      summary: Ambil Daftar SDM
-      tags:
-        - Profil SDM
-      security:
-        - BearerAuth: []
+      operationId: listJabatan
+      summary: Ambil Daftar Jabatan
+      tags: [Master Jabatan]
       responses:
         '200':
-          description: Berhasil mengambil daftar SDM.
+          description: Daftar jabatan berhasil diambil.
+          headers:
+            x-correlation-id:
+              $ref: '#/components/headers/CorrelationId'
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/SDMProfile'
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Jabatan'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+
+  /sdm:
+    get:
+      operationId: listSdm
+      summary: Ambil Daftar SDM
+      tags: [Profil SDM]
+      parameters:
+        - name: includeArsip
+          in: query
+          required: false
+          description: Sertakan profil yang sudah diarsipkan.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Berhasil mengambil daftar SDM.
+          headers:
+            x-correlation-id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total:
+                    type: integer
+                    example: 4
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SDMProfile'
         '401':
           $ref: '#/components/responses/401Unauthorized'
 
     post:
-      summary: Tambah Profil SDM Baru
-      tags:
-        - Profil SDM
-      security:
-        - BearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/CorrelationId'
-        - $ref: '#/components/parameters/SimulateAuditFail'  
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-                - nomorPegawai
-                - namaLengkap
-                - jabatanId
-                - statusKerja
-              properties:
-                nomorPegawai:
-                  type: string
-                  example: SDM-2026-003
-                namaLengkap:
-                  type: string
-                  example: Bagus Pratama
-                jabatanId:
-                  type: string
-                  format: uuid
-                  example: 01929b4a-83a1-7d55-8b12-9f7c2e4a6b10
-                statusKerja:
-                  type: string
-                  enum: [karyawan, kontrak, tenaga_ahli]
-                  example: tenaga_ahli
-                email:
-                  type: string
-                  format: email
-                  example: bagus.pratama@example.com
-                nomorTelepon:
-                  type: string
-                  example: "081200000003"
-                alamat:
-                  type: string
-                  example: Surabaya
-      responses:
-        '201':
-          description: Profil SDM berhasil dibuat.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SDMProfile'
-        '409':
-          description: Konflik duplikasi NIP / nomorPegawai.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              example:
-                code: 409
-                message: Nomor identitas internal sudah digunakan.
-        '422':
-          description: Field wajib belum diisi.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              example:
-                code: 422
-                message: Field wajib belum diisi.
-
-  /sdm/{employeeId}:
-    parameters:
-      - name: employeeId
-        in: path
-        required: true
-        description: Primary key SDM berformat UUID v7.
-        schema:
-          type: string
-          format: uuid
-          example: 01a159c0-5287-7e9a-9eb2-613346fdc4ff
-
-    get:
-      summary: Ambil Detail Profil SDM
-      tags:
-        - Profil SDM
-      security:
-        - BearerAuth: []
-      responses:
-        '200':
-          description: Detail profil SDM ditemukan.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SDMProfile'
-        '404':
-          $ref: '#/components/responses/404NotFound'
-
-    patch:
-      summary: Ubah Data Profil SDM
-      tags:
-        - Profil SDM
-      security:
-        - BearerAuth: []
+      operationId: createSdm
+      summary: Tambah Profil SDM Baru (BR-01)
+      tags: [Profil SDM]
+      description: Hanya COO/ADMIN. Perubahan dan catatan audit ditulis dalam satu transaksi.
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
         - $ref: '#/components/parameters/SimulateAuditFail'
@@ -140,132 +105,320 @@ paths:
           application/json:
             schema:
               type: object
+              required: [nomorPegawai, namaLengkap, jabatanId, statusKerja]
               properties:
+                nomorPegawai:
+                  type: string
+                  pattern: '^SDM-2026-\d{3}$'
+                  description: SDM-2026-001 s.d. SDM-2026-999 (dinormalisasi ke huruf kapital).
+                  example: SDM-2026-006
                 namaLengkap:
                   type: string
-                  example: Dewi Sartika M.Si.
-                statusKerja:
+                  example: Bagus Pratama
+                jabatanId:
                   type: string
-                  enum: [karyawan, kontrak, tenaga_ahli]
-                  example: kontrak
+                  format: uuid
+                  example: 01929b4a-83a1-7d55-8b12-9f7c2e4a6b10
+                statusKerja:
+                  $ref: '#/components/schemas/StatusKerja'
                 email:
                   type: string
+                  format: email
+                  example: bagus.pratama@example.com
                 nomorTelepon:
                   type: string
-                alamat:
+                  example: "081200000006"
+                rekeningBpjs:
                   type: string
+                  description: Data sensitif, disamarkan di audit log.
+                dokumenIdentitas:
+                  type: string
+                  description: Data sensitif, disamarkan di audit log.
       responses:
-        '200':
-          description: Profil SDM berhasil terbarui.
+        '201':
+          description: Profil SDM berhasil dibuat.
+          headers:
+            x-correlation-id:
+              $ref: '#/components/headers/CorrelationId'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SDMProfile'
+                $ref: '#/components/schemas/MutationResult'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '409':
+          description: Nomor pegawai sudah digunakan, atau x-correlation-id sudah diproses (AU-06).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: 409
+                message: Nomor pegawai SDM-2026-001 sudah digunakan.
+        '500':
+          $ref: '#/components/responses/500AuditRollback'
+
+  /sdm/{employeeId}:
+    parameters:
+      - $ref: '#/components/parameters/EmployeeId'
+
+    get:
+      operationId: getSdmById
+      summary: Ambil Detail Profil SDM
+      tags: [Profil SDM]
+      responses:
+        '200':
+          description: Detail profil SDM beserta riwayat status kerja.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    allOf:
+                      - $ref: '#/components/schemas/SDMProfile'
+                      - type: object
+                        properties:
+                          riwayatStatus:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/RiwayatStatus'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
         '404':
           $ref: '#/components/responses/404NotFound'
 
-  /referensi/sdm/{employeeId}:
-    get:
-      summary: Ambil Data Referensi SDM Antarmodul (Dikosumsi oleh F-1)
-      tags:
-        - Referensi Antarmodul
-      security:
-        - BearerAuth: []
+    delete:
+      operationId: archiveSdm
+      summary: Arsipkan Profil SDM (Soft Delete)
+      tags: [Profil SDM]
+      description: Hanya COO/ADMIN. Profil tidak dihapus permanen, tetapi `isArsip = true`.
       parameters:
-        - name: employeeId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 01929b4a-5f10-7a22-9d44-3c8f1b2e7a90
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/SimulateAuditFail'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                alasan:
+                  type: string
+                  example: Pegawai mengundurkan diri
       responses:
         '200':
-          description: Referensi SDM berhasil diambil (bebas data sensitif).
+          description: Profil SDM berhasil diarsipkan.
+          headers:
+            x-correlation-id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MutationResult'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '409':
+          $ref: '#/components/responses/409DuplicateCorrelation'
+        '500':
+          $ref: '#/components/responses/500AuditRollback'
+
+  /sdm/{employeeId}/status:
+    parameters:
+      - $ref: '#/components/parameters/EmployeeId'
+
+    patch:
+      operationId: updateStatusKerja
+      summary: Ubah Status Kerja SDM (BR-02)
+      tags: [Profil SDM]
+      description: |
+        Hanya COO/ADMIN. `alasanPerubahan` wajib. Transisi ke status yang sama ditolak (TC-06).
+        Kirim ulang dengan `x-correlation-id` yang sama akan ditolak 409 (AU-06).
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/SimulateAuditFail'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [statusBaru, tanggalEfektif, alasanPerubahan]
+              properties:
+                statusBaru:
+                  $ref: '#/components/schemas/StatusKerja'
+                tanggalEfektif:
+                  type: string
+                  format: date
+                  example: "2026-12-02"
+                alasanPerubahan:
+                  type: string
+                  example: Perpanjangan kontrak menjadi karyawan tetap
+      responses:
+        '200':
+          description: Status kerja berhasil diperbarui.
+          headers:
+            x-correlation-id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MutationResult'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '409':
+          $ref: '#/components/responses/409DuplicateCorrelation'
+        '500':
+          $ref: '#/components/responses/500AuditRollback'
+
+  /referensi/sdm/{employeeId}:
+    get:
+      operationId: getReferensiSdm
+      summary: Ambil Data Referensi SDM Antarmodul
+      description: Dikonsumsi F-1, F-3, F-4, F-5, D-1, E-3. Bebas data sensitif.
+      tags: [Referensi Antarmodul]
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+      responses:
+        '200':
+          description: Referensi SDM berhasil diambil.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/SDMReference'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
         '404':
           $ref: '#/components/responses/404NotFound'
 
   /audit-logs:
     get:
-      summary: Ambil Riwayat Jejak Audit
-      tags:
-        - Jejak Audit
-      security:
-        - BearerAuth: []
+      operationId: listAuditLogs
+      summary: Ambil Riwayat Jejak Audit (AU-04)
+      description: Read-only. Hanya COO/ADMIN. Mengembalikan maksimal 100 entri terbaru.
+      tags: [Jejak Audit]
       parameters:
-        - $ref: '#/components/parameters/CorrelationId'
+        - name: objectId
+          in: query
+          required: false
+          description: Filter berdasarkan employeeId objek yang diubah.
+          schema:
+            type: string
+            format: uuid
+        - name: aksi
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/AksiAudit'
       responses:
         '200':
           description: Daftar riwayat audit berhasil diambil.
+          headers:
+            x-correlation-id:
+              $ref: '#/components/headers/CorrelationId'
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/AuditLog'
+                type: object
+                properties:
+                  total:
+                    type: integer
+                    example: 1
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AuditLog'
         '401':
           $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
 
 components:
-  parameters:
-    CorrelationId:
-      name: x-correlation-id
-      in: header
-      required: false
-      schema:
-        type: string
-      example: 7f6e5d4c-3b2a-1908-7f6e-5d4c3b2a1908
-
-    SimulateAuditFail:
-      name: x-simulate-audit-fail
-      in: header
-      required: false
-      description: Header untuk pengujian simulasi kegagalan pencatatan audit.
-      schema:
-        type: boolean
-        default: false
-
   securitySchemes:
     BearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
+      description: Token JWT dari F-1 (klaim accountId, roleCode; HS256).
+
+  parameters:
+    EmployeeId:
+      name: employeeId
+      in: path
+      required: true
+      description: Primary key SDM berformat UUID v7.
+      schema:
+        type: string
+        format: uuid
+        example: 01a1598a-6356-7933-8239-589944b35d30
+
+    CorrelationId:
+      name: x-correlation-id
+      in: header
+      required: false
+      description: |
+        ID pelacakan permintaan (maks. 100 karakter). Jika kosong, server membangkitkan UUIDv7.
+        Pada POST/PATCH/DELETE, ID yang sudah tercatat di audit_logs ditolak 409 (AU-06).
+      schema:
+        type: string
+        maxLength: 100
+      example: req-idempoten-001
+
+    SimulateAuditFail:
+      name: x-simulate-audit-fail
+      in: header
+      required: false
+      description: Pengujian AU-05. Jika `true`, penulisan audit dipaksa gagal sehingga seluruh transaksi di-rollback (500).
+      schema:
+        type: boolean
+        default: false
+
+  headers:
+    CorrelationId:
+      description: Correlation ID permintaan (dari klien atau dibangkitkan server).
+      schema:
+        type: string
 
   schemas:
     Role:
       type: string
-      enum:
-        - COO
-        - ADMIN
-        - EMPLOYEE
-        - SPECIALIST
+      description: Kode peran F-1 (klaim `roleCode` pada JWT). Hanya COO dan ADMIN yang boleh melakukan mutasi dan membaca audit log.
+      enum: [CEO, COO, CTO, CFO, ADMIN, AM, PM, EMPLOYEE, SPECIALIST, TW, TL]
 
-    AuditLog:
+    StatusKerja:
+      type: string
+      enum: [Karyawan, Kontrak, Tenaga Ahli, Magang, Mitra]
+      example: Kontrak
+
+    AksiAudit:
+      type: string
+      enum: [TAMBAH_PROFIL_SDM, UBAH_STATUS_KERJA, ARSIP_PROFIL_SDM, UBAH_KONTAK_MANDIRI]
+
+    Jabatan:
       type: object
       properties:
-        waktu:
+        jabatanId:
           type: string
-          format: date-time
-        pelaku:
+          format: uuid
+        namaJabatan:
           type: string
-        aksi:
-          type: string
-        idObjek:
-          type: string
-        sebelum:
-          type: object
-          nullable: true
-          additionalProperties: true
-        sesudah:
-          type: object
-          nullable: true
-          additionalProperties: true
-        correlationId:
-          type: string
+          example: Project Manager
 
     SDMProfile:
       type: object
@@ -273,36 +426,57 @@ components:
         employeeId:
           type: string
           format: uuid
-          example: 01a159c0-5287-7e9a-9eb2-613346fdc4ff
+          example: 01a1598a-6356-7933-8239-589944b35d30
         nomorPegawai:
           type: string
-          example: SDM-2026-004
+          example: SDM-2026-002
         namaLengkap:
           type: string
-          example: Dewi Sartika
+          example: Rina Maharani
         jabatanId:
           type: string
           format: uuid
-          example: 01929b4a-83a1-7d55-8b12-9f7c2e4a6b10
-        namaJabatan:
+        jabatan:
           type: string
-          example: Senior Specialist
+          example: Junior Programmer
         statusKerja:
-          type: string
-          example: karyawan
+          $ref: '#/components/schemas/StatusKerja'
         email:
           type: string
-          example: dewi.sartika@example.com
+          nullable: true
+          example: rina.maharani@example.com
         nomorTelepon:
           type: string
-          example: "081200000004"
-        alamat:
-          type: string
-          example: Semarang
-        dibuatPada:
+          nullable: true
+          example: "081200000002"
+        isArsip:
+          type: boolean
+          example: false
+        createdAt:
           type: string
           format: date-time
-          example: "2026-10-27T10:00:00Z"
+        updatedAt:
+          type: string
+          format: date-time
+
+    RiwayatStatus:
+      type: object
+      properties:
+        riwayatId:
+          type: string
+          format: uuid
+        statusLama:
+          $ref: '#/components/schemas/StatusKerja'
+        statusBaru:
+          $ref: '#/components/schemas/StatusKerja'
+        tanggalEfektif:
+          type: string
+          format: date
+        alasanPerubahan:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
 
     SDMReference:
       type: object
@@ -317,16 +491,80 @@ components:
         namaLengkap:
           type: string
           example: Sandy Walsh
-        jabatanId:
-          type: string
-          format: uuid
-          example: 01929b4a-83a1-7d55-8b12-9f7c2e4a6b10
-        namaJabatan:
+        jabatan:
           type: string
           example: Project Manager
         statusKerja:
+          $ref: '#/components/schemas/StatusKerja'
+        isArsip:
+          type: boolean
+
+    MutationResult:
+      type: object
+      properties:
+        message:
           type: string
-          example: karyawan
+          example: Status kerja SDM berhasil diperbarui.
+        data:
+          type: object
+          additionalProperties: true
+        audit:
+          type: object
+          properties:
+            eventId:
+              type: string
+              format: uuid
+            correlationId:
+              type: string
+            waktu:
+              type: string
+              format: date-time
+
+    AuditLog:
+      type: object
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        waktu:
+          type: string
+          format: date-time
+        actorId:
+          type: string
+          format: uuid
+          description: accountId pelaku (dari JWT F-1).
+        actorRole:
+          $ref: '#/components/schemas/Role'
+        aksi:
+          $ref: '#/components/schemas/AksiAudit'
+        entitas:
+          type: string
+          example: profil_sdm
+        objectId:
+          type: string
+          format: uuid
+        sebelum:
+          type: object
+          nullable: true
+          additionalProperties: true
+          example: { status_kerja: Kontrak }
+        sesudah:
+          type: object
+          nullable: true
+          additionalProperties: true
+          example: { status_kerja: Karyawan, tanggal_efektif: "2026-12-02" }
+        hasil:
+          type: string
+          enum: [BERHASIL, DITOLAK]
+        alasan:
+          type: string
+          nullable: true
+        correlationId:
+          type: string
+          example: req-idempoten-001
+        asalLayanan:
+          type: string
+          example: F2-master-sdm (v1.1.0-minggu9)
 
     ErrorResponse:
       type: object
@@ -339,8 +577,18 @@ components:
           example: Pesan kesalahan validasi.
 
   responses:
+    400BadRequest:
+      description: Validasi gagal (field wajib kosong, format salah, atau transisi status tidak valid).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            code: 400
+            message: statusBaru, tanggalEfektif, dan alasanPerubahan wajib diisi.
+
     401Unauthorized:
-      description: Sesi tidak valid atau token tidak dikirim.
+      description: Token tidak dikirim, tidak valid, atau kedaluwarsa.
       content:
         application/json:
           schema:
@@ -348,6 +596,16 @@ components:
           example:
             code: 401
             message: Sesi berakhir atau token tidak ditemukan.
+
+    403Forbidden:
+      description: Peran pada token bukan COO/ADMIN.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            code: 403
+            message: Anda tidak memiliki izin mengakses data ini.
 
     404NotFound:
       description: Objek tidak ditemukan.
@@ -358,3 +616,35 @@ components:
           example:
             code: 404
             message: Profil SDM tidak ditemukan.
+
+    409DuplicateCorrelation:
+      description: x-correlation-id sudah diproses sebelumnya (AU-06). Tidak ada perubahan data.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ErrorResponse'
+              - type: object
+                properties:
+                  correlationId:
+                    type: string
+          example:
+            code: 409
+            message: Permintaan dengan correlationId ini sudah diproses.
+            correlationId: req-idempoten-001
+
+    500AuditRollback:
+      description: Penulisan audit gagal sehingga transaksi dibatalkan (AU-05).
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ErrorResponse'
+              - type: object
+                properties:
+                  detail:
+                    type: string
+          example:
+            code: 500
+            message: Transaksi dibatalkan (rollback) karena kegagalan sistem/audit.
+            detail: 'SIMULATED_AUDIT_WRITE_FAILURE: Simulasi kegagalan pencatatan audit.'
