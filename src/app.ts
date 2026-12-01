@@ -6,12 +6,13 @@ import express from 'express';
 import cors from 'cors';
 import sdmRouter from './routes/sdm.router';
 import path from 'path';
+import { correlationId } from './middlewares/correlation.middleware';
 
 const app = express();
 const PORT = process.env.PORT || 8080;
 
 // 2. Global Middlewares
-app.use(cors());
+app.use(cors({ exposedHeaders: ['x-correlation-id'] }));
 app.use(express.json());
 app.use(express.static(path.join(__dirname, '../public')));
 app.use(express.urlencoded({ extended: true }));
@@ -21,8 +22,8 @@ app.get('/', (req, res) => {
   res.json({ status: 'ok', message: 'Server F-2 Master SDM Berjalan' });
 });
 
-// 4. Router API Mounting
-app.use('/api/v1', sdmRouter);
+// 4. Router API Mounting (correlation ID + cek idempotensi AU-06 sebelum router)
+app.use('/api/v1', correlationId, sdmRouter);
 
 // 5. Fallback Handler (404 Not Found)
 app.use((req, res) => {
