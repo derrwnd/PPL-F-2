@@ -4,7 +4,11 @@ import { uuidv7 } from 'uuidv7';
 export interface AuditPayload {
   actorId: string;
   actorRole: string;
-  aksi: 'TAMBAH_PROFIL_SDM' | 'UBAH_STATUS_KERJA' | 'ARSIP_PROFIL_SDM' | 'UBAH_PROFIL_SDM';
+  aksi:
+    | 'TAMBAH_PROFIL_SDM'
+    | 'UBAH_STATUS_KERJA'
+    | 'ARSIP_PROFIL_SDM'
+    | 'UBAH_KONTAK_MANDIRI';
   entitas: string;
   objectId: string;
   sebelum: Record<string, any> | null;
@@ -15,7 +19,7 @@ export interface AuditPayload {
   simulateFail?: boolean;
 }
 
-const maskSensitiveData = (snapshot: Record<string, any> | null) => {
+export const maskSensitiveData = (snapshot: Record<string, any> | null) => {
   if (!snapshot) return null;
   const sanitized = { ...snapshot };
   if (sanitized.rekening_bpjs) sanitized.rekening_bpjs = '•••• •••• ••••';

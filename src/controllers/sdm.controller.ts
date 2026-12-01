@@ -444,3 +444,132 @@ export const archiveSdm = async (req: Request, res: Response) => {
     client.release();
   }
 };
+
+// PATCH /api/v1/sdm/:employeeId/kontak (BR-03: Self-Service Pegawai)
+export const updateKontakMandiri = async (req: Request, res: Response) => {
+  const employeeId = String(req.params.employeeId);
+  const { email, nomorTelepon, statusKerja, jabatanId, nomorPegawai } = req.body;
+  const { actorId, actorRole } = getActor(req);
+  const roleUpper = String(actorRole).toUpperCase();
+
+  // Tolak jika pegawai biasa mencoba mengubah field manajerial lewat endpoint kontak
+  if (
+    roleUpper !== 'COO' &&
+    roleUpper !== 'ADMIN' &&
+    (statusKerja !== undefined || jabatanId !== undefined || nomorPegawai !== undefined)
+  ) {
+    return res.status(403).json({
+      code: 403,
+      message: 'Akses ditolak: Pegawai hanya diperbolehkan mengubah email dan nomor telepon pribadi.',
+    });
+  }
+
+  if (!email && !nomorTelepon) {
+    return res.status(400).json({
+      code: 400,
+      message: 'Minimal salah satu dari email atau nomorTelepon wajib diisi.',
+    });
+  }
+
+  const correlationId = (req.headers['x-correlation-id'] as string) || uuidv7();
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const currentRes = await client.query(
+      'SELECT * FROM profil_sdm WHERE employee_id = $1 FOR UPDATE',
+      [employeeId]
+    );
+
+    if (currentRes.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ code: 404, message: 'Profil SDM tidak ditemukan.' });
+    }
+
+    const beforeData = currentRes.rows[0];
+
+    // Verifikasi kepemilikan profil jika bukan COO/ADMIN
+    if (roleUpper !== 'COO' && roleUpper !== 'ADMIN') {
+      const userObj = (req as any).user || {};
+      let linkedEmployeeId = userObj.employeeId;
+
+      // Cek ke layanan identitas F-1 jika klaim JWT hanya membawa accountId
+      if (!linkedEmployeeId && req.headers.authorization) {
+        try {
+          const f1Url = process.env.F1_BASE_URL || 'http://127.0.0.1:4100';
+          const f1Res = await fetch(`${f1Url}/identity/accounts/${actorId}`, {
+            headers: { Authorization: req.headers.authorization },
+          });
+          if (f1Res.ok) {
+            const f1Data: any = await f1Res.json();
+            linkedEmployeeId = f1Data.employeeId || f1Data.data?.employeeId;
+          }
+        } catch {
+          // Lanjutkan pengecekan fallback
+        }
+      }
+
+      if (linkedEmployeeId && linkedEmployeeId !== employeeId) {
+        await client.query('ROLLBACK');
+        return res.status(403).json({
+          code: 403,
+          message: 'Akses ditolak: Anda tidak dapat mengubah profil SDM milik pegawai lain.',
+        });
+      }
+    }
+
+    const newEmail = email !== undefined ? String(email).trim() : beforeData.email;
+    const newPhone = nomorTelepon !== undefined ? String(nomorTelepon).trim() : beforeData.nomor_telepon;
+
+    const updateRes = await client.query(
+      `UPDATE profil_sdm
+       SET email = $1, nomor_telepon = $2, updated_at = NOW()
+       WHERE employee_id = $3
+       RETURNING *`,
+      [newEmail, newPhone, employeeId]
+    );
+    const afterData = updateRes.rows[0];
+
+    const auditRecord = await writeAuditLog(client, {
+      actorId,
+      actorRole,
+      aksi: 'UBAH_KONTAK_MANDIRI',
+      entitas: 'profil_sdm',
+      objectId: employeeId,
+      sebelum: { email: beforeData.email, nomor_telepon: beforeData.nomor_telepon },
+      sesudah: { email: afterData.email, nomor_telepon: afterData.nomor_telepon },
+      hasil: 'BERHASIL',
+      alasan: 'Pembaruan kontak mandiri oleh pengguna',
+      correlationId,
+    });
+
+    await client.query('COMMIT');
+
+    return res.status(200).json({
+      message: 'Kontak profil SDM berhasil diperbarui.',
+      data: {
+        employeeId: afterData.employee_id,
+        nomorPegawai: afterData.nomor_pegawai,
+        namaLengkap: afterData.nama_lengkap,
+        email: afterData.email,
+        nomorTelepon: afterData.nomor_telepon,
+        rekeningBpjs: '•••• •••• ••••',
+        dokumenIdentitas: '•••• •••• ••••',
+      },
+      audit: {
+        eventId: auditRecord.event_id,
+        correlationId: auditRecord.correlation_id,
+      },
+    });
+  } catch (error: any) {
+    await client.query('ROLLBACK');
+    return res.status(500).json({
+      code: 500,
+      message: 'Gagal memperbarui kontak profil SDM.',
+      detail: error.message,
+    });
+  } finally {
+    client.release();
+  }
+};
