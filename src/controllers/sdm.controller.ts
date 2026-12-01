@@ -1,201 +1,446 @@
-import { Response } from 'express';
+import { Request, Response } from 'express';
 import { uuidv7 } from 'uuidv7';
-import { AuthenticatedRequest } from '../middlewares/auth.middleware';
+import { pool } from '../config/db';
+import { writeAuditLog } from '../services/audit.service';
 
-export interface SDMItem {
-  employeeId: string;
-  nomorPegawai: string;
-  namaLengkap: string;
-  jabatanId: string;
-  namaJabatan?: string;
-  statusKerja: string;
-  email: string | null;
-  nomorTelepon: string | null;
-  alamat: string | null;
-  rekeningDanBPJS?: string;
-  dokumenIdentitas?: string;
-  dibuatPada: string;
-}
+const ALLOWED_STATUS = ['Karyawan', 'Kontrak', 'Tenaga Ahli', 'Magang', 'Mitra'];
+const NOMOR_PEGAWAI_REGEX = /^SDM-2026-(00[1-9]|0[1-9][0-9]|[1-9][0-9]{2})$/;
 
-// In-memory Database dengan Type Definition
-const sdmDatabase: SDMItem[] = [
-  {
-    employeeId: '01929b4a-5f10-7a22-9d44-3c8f1b2e7a90',
-    nomorPegawai: 'SDM-2026-001',
-    namaLengkap: 'Sandy Walsh',
-    jabatanId: '01929b4a-83a1-7d55-8b12-9f7c2e4a6b10',
-    namaJabatan: 'Project Manager',
-    statusKerja: 'karyawan',
-    email: 'sandy.walsh@example.com',
-    nomorTelepon: '081200000001',
-    alamat: 'Bandung',
-    dibuatPada: '2026-10-20T10:00:00Z'
-  },
-  {
-    employeeId: '01a1598a-6356-7933-8239-589944b35d30',
-    nomorPegawai: 'SDM-2026-002',
-    namaLengkap: 'Rina Maharani',
-    jabatanId: '01929b4a-83a1-7d55-8b12-9f7c2e4a6b10',
-    namaJabatan: 'Junior Programmer',
-    statusKerja: 'kontrak',
-    email: 'rina.maharani@example.com',
-    nomorTelepon: '081200000002',
-    alamat: 'Jakarta',
-    dibuatPada: '2026-10-20T11:00:00Z'
-  }
-];
-
-// GET /api/v1/sdm (Cari & Daftar Profil dengan Filter & Paginasi)
-export const getDaftarSDM = (req: AuthenticatedRequest, res: Response) => {
-  const page = parseInt(req.query.page as string) || 1;
-  const limit = parseInt(req.query.limit as string) || 20;
-  const searchQuery = (req.query.q as string || '').toLowerCase();
-
-  let filteredData = sdmDatabase;
-  if (searchQuery) {
-    filteredData = sdmDatabase.filter(item => 
-      item.namaLengkap.toLowerCase().includes(searchQuery) ||
-      item.nomorPegawai.toLowerCase().includes(searchQuery)
-    );
-  }
-
-  const startIndex = (page - 1) * limit;
-  const paginatedItems = filteredData.slice(startIndex, startIndex + limit);
-
-  return res.status(200).json({
-    items: paginatedItems,
-    page,
-    limit,
-    total: filteredData.length
-  });
+// Helper kompatibel dengan token JWT F-1 (accountId, roleCode) maupun middleware lama
+const getActor = (req: Request) => {
+  const user = (req as any).user || {};
+  return {
+    actorId: user.accountId || user.id || '01929b4a-71f0-7c10-9a3d-5e2b8f1c4d60',
+    actorRole: user.roleCode || user.role || 'COO',
+  };
 };
 
-// POST /api/v1/sdm (Tambah Profil)
-export const tambahSDM = (req: AuthenticatedRequest, res: Response) => {
-  const { nomorPegawai, namaLengkap, jabatanId, namaJabatan, statusKerja, email, nomorTelepon, alamat } = req.body;
-
-  if (!nomorPegawai || !namaLengkap || !jabatanId || !statusKerja) {
-    return res.status(422).json({ code: 422, message: 'Field wajib belum diisi.' });
+// GET /api/v1/jabatan
+export const getAllJabatan = async (_req: Request, res: Response) => {
+  try {
+    const result = await pool.query('SELECT jabatan_id AS "jabatanId", nama_jabatan AS "namaJabatan" FROM jabatan ORDER BY nama_jabatan ASC');
+    return res.status(200).json({ data: result.rows });
+  } catch (error: any) {
+    return res.status(500).json({ code: 500, message: error.message });
   }
+};
 
-  const isDuplicate = sdmDatabase.some(item => item.nomorPegawai === nomorPegawai);
-  if (isDuplicate) {
-    return res.status(409).json({ code: 409, message: 'Nomor identitas internal sudah digunakan.' });
+// GET /api/v1/sdm
+export const getAllSdm = async (req: Request, res: Response) => {
+  try {
+    const includeArsip = req.query.includeArsip === 'true';
+    const query = `
+      SELECT
+        p.employee_id AS "employeeId",
+        p.nomor_pegawai AS "nomorPegawai",
+        p.nama_lengkap AS "namaLengkap",
+        p.jabatan_id AS "jabatanId",
+        j.nama_jabatan AS "jabatan",
+        p.status_kerja AS "statusKerja",
+        p.email,
+        p.nomor_telepon AS "nomorTelepon",
+        p.is_arsip AS "isArsip",
+        p.created_at AS "createdAt",
+        p.updated_at AS "updatedAt"
+      FROM profil_sdm p
+      JOIN jabatan j ON p.jabatan_id = j.jabatan_id
+      ${includeArsip ? '' : 'WHERE p.is_arsip = FALSE'}
+      ORDER BY p.nomor_pegawai ASC
+    `;
+    const result = await pool.query(query);
+    return res.status(200).json({ total: result.rowCount, data: result.rows });
+  } catch (error: any) {
+    return res.status(500).json({ code: 500, message: error.message });
   }
+};
 
-  const newProfil: SDMItem = {
-    employeeId: uuidv7(),
+// GET /api/v1/sdm/:employeeId
+export const getSdmById = async (req: Request, res: Response) => {
+  try {
+    const { employeeId } = req.params;
+    const query = `
+      SELECT
+        p.employee_id AS "employeeId",
+        p.nomor_pegawai AS "nomorPegawai",
+        p.nama_lengkap AS "namaLengkap",
+        p.jabatan_id AS "jabatanId",
+        j.nama_jabatan AS "jabatan",
+        p.status_kerja AS "statusKerja",
+        p.email,
+        p.nomor_telepon AS "nomorTelepon",
+        p.is_arsip AS "isArsip",
+        p.created_at AS "createdAt",
+        p.updated_at AS "updatedAt"
+      FROM profil_sdm p
+      JOIN jabatan j ON p.jabatan_id = j.jabatan_id
+      WHERE p.employee_id = $1
+    `;
+    const result = await pool.query(query, [employeeId]);
+
+    if (result.rowCount === 0) {
+      return res.status(404).json({ code: 404, message: 'Profil SDM tidak ditemukan.' });
+    }
+
+    const riwayat = await pool.query(
+      `SELECT riwayat_id AS "riwayatId", status_lama AS "statusLama", status_baru AS "statusBaru",
+              tanggal_efektif AS "tanggalEfektif", alasan_perubahan AS "alasanPerubahan", created_at AS "createdAt"
+       FROM riwayat_status WHERE employee_id = $1 ORDER BY created_at DESC`,
+      [employeeId]
+    );
+
+    return res.status(200).json({
+      data: {
+        ...result.rows[0],
+        riwayatStatus: riwayat.rows,
+      },
+    });
+  } catch (error: any) {
+    return res.status(500).json({ code: 500, message: error.message });
+  }
+};
+
+// GET /api/v1/referensi/sdm/:employeeId (Dikonsumsi F-3, F-4, F-5, D-1, E-3)
+export const getReferensiSdm = async (req: Request, res: Response) => {
+  try {
+    const { employeeId } = req.params;
+    const query = `
+      SELECT
+        p.employee_id AS "employeeId",
+        p.nomor_pegawai AS "nomorPegawai",
+        p.nama_lengkap AS "namaLengkap",
+        j.nama_jabatan AS "jabatan",
+        p.status_kerja AS "statusKerja",
+        p.is_arsip AS "isArsip"
+      FROM profil_sdm p
+      JOIN jabatan j ON p.jabatan_id = j.jabatan_id
+      WHERE p.employee_id = $1
+    `;
+    const result = await pool.query(query, [employeeId]);
+
+    if (result.rowCount === 0) {
+      return res.status(404).json({ code: 404, message: 'Profil SDM tidak ditemukan.' });
+    }
+
+    return res.status(200).json(result.rows[0]);
+  } catch (error: any) {
+    return res.status(500).json({ code: 500, message: error.message });
+  }
+};
+
+// POST /api/v1/sdm (BR-01: Unikasi & Batas Format Nomor Pegawai)
+export const createSdm = async (req: Request, res: Response) => {
+  const {
     nomorPegawai,
     namaLengkap,
     jabatanId,
-    namaJabatan: namaJabatan || 'Staf Operational',
     statusKerja,
-    email: email || null,
-    nomorTelepon: nomorTelepon || null,
-    alamat: alamat || null,
-    dibuatPada: new Date().toISOString()
-  };
+    email,
+    nomorTelepon,
+    rekeningBpjs,
+    dokumenIdentitas,
+  } = req.body;
 
-  sdmDatabase.push(newProfil);
-  return res.status(201).json(newProfil);
-};
-
-// GET /api/v1/sdm/:employeeId (Detail Profil + Proteksi Data Sensitif)
-export const getDetailSDM = (req: AuthenticatedRequest, res: Response) => {
-  const { employeeId } = req.params;
-  const currentUser = req.user;
-
-  if (!currentUser) {
-    return res.status(401).json({ code: 401, message: 'Sesi pengguna tidak valid.' });
-  }
-
-  const profil = sdmDatabase.find(item => item.employeeId === employeeId);
-  if (!profil) {
-    return res.status(404).json({ code: 404, message: 'Profil SDM tidak ditemukan.' });
-  }
-
-  const roleUpper = currentUser.kodePeran?.toUpperCase();
-  const isOwner = currentUser.employeeId === employeeId;
-  const isManager = roleUpper === 'COO' || roleUpper === 'ADMIN';
-
-  if (!isManager && !isOwner) {
-    return res.status(403).json({ code: 403, message: 'Anda tidak memiliki izin mengakses profil ini.' });
-  }
-
-  // Jika pemilik profil sendiri (bukan COO/Admin), samarkan data finansial & dokumen identitas
-  if (isOwner && !isManager) {
-    return res.status(200).json({
-      ...profil,
-      rekeningDanBPJS: '•••• •••• ••••',
-      dokumenIdentitas: '••••••••'
+  if (!nomorPegawai || !namaLengkap || !jabatanId || !statusKerja) {
+    return res.status(400).json({
+      code: 400,
+      message: 'nomorPegawai, namaLengkap, jabatanId, dan statusKerja wajib diisi.',
     });
   }
 
-  return res.status(200).json(profil);
+  // Normalisasi kapital dan validasi batas SDM-2026-001 s.d. SDM-2026-999
+  const normalizedNomor = String(nomorPegawai).trim().toUpperCase();
+  if (!NOMOR_PEGAWAI_REGEX.test(normalizedNomor)) {
+    return res.status(400).json({
+      code: 400,
+      message: 'Format atau rentang nomorPegawai tidak valid. Gunakan format SDM-2026-001 hingga SDM-2026-999.',
+    });
+  }
+
+  if (!ALLOWED_STATUS.includes(statusKerja)) {
+    return res.status(400).json({
+      code: 400,
+      message: `statusKerja tidak valid. Pilihan: ${ALLOWED_STATUS.join(', ')}`,
+    });
+  }
+
+  const { actorId, actorRole } = getActor(req);
+  const correlationId = (req.headers['x-correlation-id'] as string) || uuidv7();
+  const simulateFail = req.headers['x-simulate-audit-fail'] === 'true';
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const employeeId = uuidv7();
+    const insertQuery = `
+      INSERT INTO profil_sdm (
+        employee_id, nomor_pegawai, nama_lengkap, jabatan_id, status_kerja,
+        email, nomor_telepon, rekening_bpjs, dokumen_identitas, is_arsip
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, FALSE)
+      RETURNING *;
+    `;
+
+    const insertRes = await client.query(insertQuery, [
+      employeeId,
+      normalizedNomor,
+      namaLengkap.trim(),
+      jabatanId,
+      statusKerja,
+      email || null,
+      nomorTelepon || null,
+      rekeningBpjs || null,
+      dokumenIdentitas || null,
+    ]);
+
+    const createdSdm = insertRes.rows[0];
+
+    const auditRecord = await writeAuditLog(client, {
+      actorId,
+      actorRole,
+      aksi: 'TAMBAH_PROFIL_SDM',
+      entitas: 'profil_sdm',
+      objectId: employeeId,
+      sebelum: null,
+      sesudah: createdSdm,
+      hasil: 'BERHASIL',
+      alasan: 'Pendaftaran profil SDM baru',
+      correlationId,
+      simulateFail,
+    });
+
+    await client.query('COMMIT');
+
+    return res.status(201).json({
+      message: 'Profil SDM berhasil ditambahkan.',
+      data: {
+        employeeId: createdSdm.employee_id,
+        nomorPegawai: createdSdm.nomor_pegawai,
+        namaLengkap: createdSdm.nama_lengkap,
+        jabatanId: createdSdm.jabatan_id,
+        statusKerja: createdSdm.status_kerja,
+        isArsip: createdSdm.is_arsip,
+      },
+      audit: {
+        eventId: auditRecord.event_id,
+        correlationId: auditRecord.correlation_id,
+      },
+    });
+  } catch (error: any) {
+    await client.query('ROLLBACK');
+    // Kode 23505 = Unique constraint violation di PostgreSQL
+    if (error.code === '23505') {
+      return res.status(409).json({
+        code: 409,
+        message: `Nomor pegawai ${normalizedNomor} sudah digunakan.`,
+      });
+    }
+    if (error.code === '23503') {
+      return res.status(400).json({
+        code: 400,
+        message: 'jabatanId tidak ditemukan pada master jabatan.',
+      });
+    }
+    return res.status(500).json({
+      code: 500,
+      message: 'Gagal menyimpan profil SDM (transaksi dibatalkan).',
+      detail: error.message,
+    });
+  } finally {
+    client.release();
+  }
 };
 
-// PATCH /api/v1/sdm/:employeeId (Ubah Profil SDM dengan Pengecekan Otorisasi)
-export const ubahSDM = (req: AuthenticatedRequest, res: Response) => {
-  const { employeeId } = req.params;
-  const currentUser = req.user;
-  const { namaLengkap, jabatanId, namaJabatan, statusKerja, email, nomorTelepon, alamat } = req.body;
+// PATCH /api/v1/sdm/:employeeId/status (BR-02: Transisi Status Kerja & Mandatori Alasan + Audit)
+export const updateStatusKerja = async (req: Request, res: Response) => {
+  const employeeId = String(req.params.employeeId);
+  const { statusBaru, tanggalEfektif, alasanPerubahan } = req.body;
 
-  if (!currentUser) {
-    return res.status(401).json({ code: 401, message: 'Sesi pengguna tidak valid.' });
+  if (!statusBaru || !tanggalEfektif || !alasanPerubahan || String(alasanPerubahan).trim() === '') {
+    return res.status(400).json({
+      code: 400,
+      message: 'statusBaru, tanggalEfektif, dan alasanPerubahan wajib diisi.',
+    });
   }
 
-  const profilIndex = sdmDatabase.findIndex(item => item.employeeId === employeeId);
-  if (profilIndex === -1) {
-    return res.status(404).json({ code: 404, message: 'Profil SDM tidak ditemukan.' });
+  if (!ALLOWED_STATUS.includes(statusBaru)) {
+    return res.status(400).json({
+      code: 400,
+      message: `statusBaru tidak valid. Pilihan: ${ALLOWED_STATUS.join(', ')}`,
+    });
   }
 
-  const roleUpper = currentUser.kodePeran?.toUpperCase();
-  const isOwner = currentUser.employeeId === employeeId;
-  const isManager = roleUpper === 'COO' || roleUpper === 'ADMIN';
+  const { actorId, actorRole } = getActor(req);
+  const correlationId = (req.headers['x-correlation-id'] as string) || uuidv7();
+  const simulateFail = req.headers['x-simulate-audit-fail'] === 'true';
 
-  // Proteksi Hak Akses Ubah Data
-  if (!isManager && !isOwner) {
-    return res.status(403).json({ code: 403, message: 'Anda tidak memiliki izin mengedit profil ini.' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const currentRes = await client.query(
+      'SELECT * FROM profil_sdm WHERE employee_id = $1 FOR UPDATE',
+      [employeeId]
+    );
+
+    if (currentRes.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ code: 404, message: 'Profil SDM tidak ditemukan.' });
+    }
+
+    const beforeData = currentRes.rows[0];
+
+    if (beforeData.is_arsip) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        code: 400,
+        message: 'Profil SDM sudah diarsipkan sehingga status kerja tidak dapat diubah.',
+      });
+    }
+
+    // Kasus Batas TC-06: Tolak jika statusBaru sama dengan status kerja saat ini
+    if (beforeData.status_kerja === statusBaru) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        code: 400,
+        message: `Transisi ditolak: status kerja pegawai sudah berstatus '${statusBaru}'.`,
+      });
+    }
+
+    const updateRes = await client.query(
+      `UPDATE profil_sdm SET status_kerja = $1, updated_at = NOW()
+       WHERE employee_id = $2 RETURNING *`,
+      [statusBaru, employeeId]
+    );
+    const afterData = updateRes.rows[0];
+
+    await client.query(
+      `INSERT INTO riwayat_status (
+        riwayat_id, employee_id, status_lama, status_baru, tanggal_efektif, alasan_perubahan, dilakukan_oleh
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [uuidv7(), employeeId, beforeData.status_kerja, statusBaru, tanggalEfektif, alasanPerubahan.trim(), actorId]
+    );
+
+    const auditRecord = await writeAuditLog(client, {
+      actorId,
+      actorRole,
+      aksi: 'UBAH_STATUS_KERJA',
+      entitas: 'profil_sdm',
+      objectId: employeeId,
+      sebelum: { status_kerja: beforeData.status_kerja },
+      sesudah: { status_kerja: afterData.status_kerja, tanggal_efektif: tanggalEfektif },
+      hasil: 'BERHASIL',
+      alasan: alasanPerubahan.trim(),
+      correlationId,
+      simulateFail,
+    });
+
+    await client.query('COMMIT');
+
+    return res.status(200).json({
+      message: 'Status kerja SDM berhasil diperbarui.',
+      data: {
+        employeeId: afterData.employee_id,
+        nomorPegawai: afterData.nomor_pegawai,
+        namaLengkap: afterData.nama_lengkap,
+        statusLama: beforeData.status_kerja,
+        statusBaru: afterData.status_kerja,
+        tanggalEfektif,
+      },
+      audit: {
+        eventId: auditRecord.event_id,
+        correlationId: auditRecord.correlation_id,
+        waktu: auditRecord.waktu,
+      },
+    });
+  } catch (error: any) {
+    await client.query('ROLLBACK');
+    return res.status(500).json({
+      code: 500,
+      message: 'Transaksi dibatalkan (rollback) karena kegagalan sistem/audit.',
+      detail: error.message,
+    });
+  } finally {
+    client.release();
   }
-
-  // Jika Owner (bukan Manager), batasi pengubahan status kerja / jabatan
-  const updatePayload: Partial<SDMItem> = {
-    ...(namaLengkap && { namaLengkap }),
-    ...(email !== undefined && { email }),
-    ...(nomorTelepon !== undefined && { nomorTelepon }),
-    ...(alamat !== undefined && { alamat })
-  };
-
-  // Hanya Manager (COO/Admin) yang dapat mengubah status kerja & jabatan
-  if (isManager) {
-    if (statusKerja) updatePayload.statusKerja = statusKerja;
-    if (jabatanId) updatePayload.jabatanId = jabatanId;
-    if (namaJabatan) updatePayload.namaJabatan = namaJabatan;
-  }
-
-  sdmDatabase[profilIndex] = {
-    ...sdmDatabase[profilIndex],
-    ...updatePayload
-  };
-
-  return res.status(200).json(sdmDatabase[profilIndex]);
 };
 
-// GET /api/v1/referensi/sdm/:employeeId (API-K02-17 untuk Sinkronisasi F-1)
-export const getReferensiSDMDetail = (req: AuthenticatedRequest, res: Response) => {
-  const { employeeId } = req.params;
+// DELETE /api/v1/sdm/:employeeId (Soft Delete / Pengarsipan SDM + Audit)
+export const archiveSdm = async (req: Request, res: Response) => {
+  const employeeId = String(req.params.employeeId);
+  const alasanArsip = req.body?.alasan || 'Pengarsipan data pegawai berelasi (soft delete)';
+  const { actorId, actorRole } = getActor(req);
+  const correlationId = (req.headers['x-correlation-id'] as string) || uuidv7();
+  const simulateFail = req.headers['x-simulate-audit-fail'] === 'true';
 
-  const profil = sdmDatabase.find(item => item.employeeId === employeeId);
-  if (!profil) {
-    return res.status(404).json({ code: 404, message: 'Profil SDM tidak ditemukan.' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const currentRes = await client.query(
+      'SELECT * FROM profil_sdm WHERE employee_id = $1 FOR UPDATE',
+      [employeeId]
+    );
+
+    if (currentRes.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ code: 404, message: 'Profil SDM tidak ditemukan.' });
+    }
+
+    const beforeData = currentRes.rows[0];
+
+    if (beforeData.is_arsip) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        code: 400,
+        message: 'Profil SDM sudah berstatus arsip.',
+      });
+    }
+
+    const updateRes = await client.query(
+      `UPDATE profil_sdm SET is_arsip = TRUE, updated_at = NOW()
+       WHERE employee_id = $1 RETURNING *`,
+      [employeeId]
+    );
+    const afterData = updateRes.rows[0];
+
+    const auditRecord = await writeAuditLog(client, {
+      actorId,
+      actorRole,
+      aksi: 'ARSIP_PROFIL_SDM',
+      entitas: 'profil_sdm',
+      objectId: employeeId,
+      sebelum: { is_arsip: beforeData.is_arsip, nomor_pegawai: beforeData.nomor_pegawai },
+      sesudah: { is_arsip: afterData.is_arsip, nomor_pegawai: afterData.nomor_pegawai },
+      hasil: 'BERHASIL',
+      alasan: alasanArsip,
+      correlationId,
+      simulateFail,
+    });
+
+    await client.query('COMMIT');
+
+    return res.status(200).json({
+      message: 'Profil SDM berhasil diarsipkan (soft delete).',
+      data: {
+        employeeId: afterData.employee_id,
+        nomorPegawai: afterData.nomor_pegawai,
+        namaLengkap: afterData.nama_lengkap,
+        isArsip: afterData.is_arsip,
+      },
+      audit: {
+        eventId: auditRecord.event_id,
+        correlationId: auditRecord.correlation_id,
+        waktu: auditRecord.waktu,
+      },
+    });
+  } catch (error: any) {
+    await client.query('ROLLBACK');
+    return res.status(500).json({
+      code: 500,
+      message: 'Transaksi pengarsipan dibatalkan (rollback).',
+      detail: error.message,
+    });
+  } finally {
+    client.release();
   }
-
-  return res.status(200).json({
-    employeeId: profil.employeeId,
-    nomorPegawai: profil.nomorPegawai,
-    namaLengkap: profil.namaLengkap,
-    jabatanId: profil.jabatanId,
-    namaJabatan: profil.namaJabatan || 'Staf Operational',
-    statusKerja: profil.statusKerja
-  });
 };

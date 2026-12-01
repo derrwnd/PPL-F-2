@@ -1,35 +1,23 @@
 import { Router } from 'express';
-import { 
-  getDaftarSDM, 
-  tambahSDM, 
-  getDetailSDM, 
-  ubahSDM, 
-  getReferensiSDMDetail 
+import {
+  getAllJabatan,
+  getAllSdm,
+  getSdmById,
+  getReferensiSdm,
+  createSdm,
+  updateStatusKerja,
+  archiveSdm,
 } from '../controllers/sdm.controller';
 import { authenticateToken, requireCOOOrAdmin } from '../middlewares/auth.middleware';
 
 const router = Router();
 
-// Middleware autentikasi global untuk seluruh rute terproteksi
-router.use(authenticateToken);
-
-// ==========================================
-// Rute Internal F-2 (Master SDM)
-// ==========================================
-
-// Hanya COO / Admin yang dapat melihat seluruh daftar & menambah SDM baru
-router.get('/sdm', requireCOOOrAdmin, getDaftarSDM);
-router.post('/sdm', requireCOOOrAdmin, tambahSDM);
-
-// Detail Profil: Mendukung COO/Admin & Self-Service (Pegawai melihat data sendiri)
-router.get('/sdm/:employeeId', getDetailSDM);
-
-// Ubah Profil: Pengamanan level granular (Manager vs Self-service) ditangani di controller
-router.patch('/sdm/:employeeId', ubahSDM);
-
-// ==========================================
-// Rute Referensi Antarmodul (Integrasi F-1 / Modul Lain)
-// ==========================================
-router.get('/referensi/sdm/:employeeId', getReferensiSDMDetail);
+router.get('/jabatan', authenticateToken, getAllJabatan);
+router.get('/referensi/sdm/:employeeId', authenticateToken, getReferensiSdm);
+router.get('/sdm', authenticateToken, getAllSdm);
+router.get('/sdm/:employeeId', authenticateToken, getSdmById);
+router.post('/sdm', authenticateToken, requireCOOOrAdmin, createSdm);
+router.patch('/sdm/:employeeId/status', authenticateToken, requireCOOOrAdmin, updateStatusKerja);
+router.delete('/sdm/:employeeId', authenticateToken, requireCOOOrAdmin, archiveSdm);
 
 export default router;

@@ -1,0 +1,94 @@
+-- ==========================================================
+-- SKEMA DATABASE MODUL F-2 (MASTER SDM) - POSTGRESQL
+-- ==========================================================
+
+-- 1. Tabel Master Jabatan
+CREATE TABLE IF NOT EXISTS jabatan (
+    jabatan_id UUID PRIMARY KEY,
+    nama_jabatan VARCHAR(100) UNIQUE NOT NULL
+);
+
+-- 2. Tabel Profil SDM (Entitas Utama)
+CREATE TABLE IF NOT EXISTS profil_sdm (
+    employee_id UUID PRIMARY KEY,
+    nomor_pegawai VARCHAR(20) UNIQUE NOT NULL,
+    nama_lengkap VARCHAR(150) NOT NULL,
+    jabatan_id UUID NOT NULL REFERENCES jabatan(jabatan_id),
+    status_kerja VARCHAR(30) NOT NULL,
+    email VARCHAR(150),
+    nomor_telepon VARCHAR(30),
+    rekening_bpjs TEXT,
+    dokumen_identitas TEXT,
+    is_arsip BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 3. Tabel Riwayat Perubahan Status Kerja
+CREATE TABLE IF NOT EXISTS riwayat_status (
+    riwayat_id UUID PRIMARY KEY,
+    employee_id UUID NOT NULL REFERENCES profil_sdm(employee_id),
+    status_lama VARCHAR(30) NOT NULL,
+    status_baru VARCHAR(30) NOT NULL,
+    tanggal_efektif DATE NOT NULL,
+    alasan_perubahan TEXT NOT NULL,
+    dilakukan_oleh UUID NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 4. Tabel Jejak Audit (Immutable Audit Trail - Tugas Minggu 9)
+CREATE TABLE IF NOT EXISTS audit_logs (
+    event_id UUID PRIMARY KEY,
+    waktu TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    actor_id UUID NOT NULL,
+    actor_role VARCHAR(30) NOT NULL,
+    aksi VARCHAR(50) NOT NULL,
+    entitas VARCHAR(50) NOT NULL,
+    object_id UUID NOT NULL,
+    sebelum JSONB,
+    sesudah JSONB,
+    hasil VARCHAR(20) NOT NULL,
+    alasan TEXT,
+    correlation_id VARCHAR(100) NOT NULL,
+    asal_layanan VARCHAR(100) NOT NULL DEFAULT 'F2-master-sdm'
+);
+
+-- ==========================================================
+-- DATA SEED AWAL (KONSISTEN DENGAN F-1, F-4, DAN F-5)
+-- ==========================================================
+
+-- Seed 13 Pilihan Jabatan Awal
+INSERT INTO jabatan (jabatan_id, nama_jabatan) VALUES
+    ('01929b4a-83a1-7d55-8b12-9f7c2e4a6b10', 'Project Manager'),
+    ('01929b4a-83a1-7d55-8b12-9f7c2e4a6b11', 'Junior Programmer'),
+    ('01929b4a-83a1-7d55-8b12-9f7c2e4a6b12', 'Senior Programmer'),
+    ('01929b4a-83a1-7d55-8b12-9f7c2e4a6b13', 'IOT Technician'),
+    ('01929b4a-83a1-7d55-8b12-9f7c2e4a6b14', 'System Analyst'),
+    ('01929b4a-83a1-7d55-8b12-9f7c2e4a6b15', 'UI/UX Designer'),
+    ('01929b4a-83a1-7d55-8b12-9f7c2e4a6b16', 'Quality Assurance'),
+    ('01929b4a-83a1-7d55-8b12-9f7c2e4a6b17', 'DevOps Engineer'),
+    ('01929b4a-83a1-7d55-8b12-9f7c2e4a6b18', 'Network Engineer'),
+    ('01929b4a-83a1-7d55-8b12-9f7c2e4a6b19', 'Technical Writer'),
+    ('01929b4a-83a1-7d55-8b12-9f7c2e4a6b1a', 'Akuntansi'),
+    ('01929b4a-83a1-7d55-8b12-9f7c2e4a6b1b', 'Administrasi'),
+    ('01929b4a-83a1-7d55-8b12-9f7c2e4a6b1c', 'Human Resources')
+ON CONFLICT DO NOTHING;
+
+-- Seed 5 Profil SDM Awal
+INSERT INTO profil_sdm (
+    employee_id, nomor_pegawai, nama_lengkap, jabatan_id, status_kerja,
+    email, nomor_telepon, rekening_bpjs, dokumen_identitas, is_arsip
+) VALUES
+    ('01929b4a-5f10-7a22-9d44-3c8f1b2e7a90', 'SDM-2026-001', 'Sandy Walsh', '01929b4a-83a1-7d55-8b12-9f7c2e4a6b10', 'Karyawan', 'sandy.walsh@anaheimnimbus.co.id', '081234567890', 'BCA-1234567890 / BPJS-001', '3273010101900001', FALSE),
+    ('01a1598a-6356-7933-8239-589944b35d30', 'SDM-2026-002', 'Rina Maharani', '01929b4a-83a1-7d55-8b12-9f7c2e4a6b11', 'Kontrak', 'rina.maharani@anaheimnimbus.co.id', '081234567891', 'Mandiri-9876543210 / BPJS-002', '3273010202950002', FALSE),
+    ('01a1598a-7777-7933-8239-589944b35d31', 'SDM-2026-003', 'Bagus Pratama', '01929b4a-83a1-7d55-8b12-9f7c2e4a6b13', 'Tenaga Ahli', 'bagus.pratama@anaheimnimbus.co.id', '081234567892', 'BNI-1122334455 / BPJS-003', '3273010303920003', FALSE),
+    ('01a1598a-8888-7933-8239-589944b35d32', 'SDM-2026-004', 'Dewi Lestari', '01929b4a-83a1-7d55-8b12-9f7c2e4a6b1a', 'Karyawan', 'dewi.lestari@anaheimnimbus.co.id', '081234567893', 'BRI-5566778899 / BPJS-004', '3273010404930004', FALSE),
+    ('01a1598a-9999-7933-8239-589944b35d33', 'SDM-2026-005', 'Fajar Nugroho', '01929b4a-83a1-7d55-8b12-9f7c2e4a6b1b', 'Mitra', 'fajar.nugroho@anaheimnimbus.co.id', '081234567894', 'BCA-9988776655 / BPJS-005', '3273010505910005', TRUE)
+ON CONFLICT DO NOTHING;
+
+-- Seed Riwayat Status Awal Sandy Walsh
+INSERT INTO riwayat_status (
+    riwayat_id, employee_id, status_lama, status_baru, tanggal_efektif, alasan_perubahan, dilakukan_oleh
+) VALUES
+    ('01929b4a-9000-7a11-8b22-1c3d4e5f6a70', '01929b4a-5f10-7a22-9d44-3c8f1b2e7a90', 'Kontrak', 'Karyawan', '2026-01-15', 'Pengangkatan pegawai tetap awal tahun', '01929b4a-71f0-7c10-9a3d-5e2b8f1c4d60')
+ON CONFLICT DO NOTHING;

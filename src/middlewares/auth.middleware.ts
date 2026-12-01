@@ -61,7 +61,8 @@ export const requireCOOOrAdmin = (req: AuthenticatedRequest, res: Response, next
     return res.status(401).json({ code: 401, message: 'Pengguna belum terautentikasi.' });
   }
 
-  const roleUpper = req.user.kodePeran?.toUpperCase();
+  // Mendukung klaim roleCode (F-1 v0.6.0) maupun kodePeran (lama)
+  const roleUpper = (req.user.roleCode || req.user.kodePeran)?.toUpperCase();
   if (roleUpper !== 'COO' && roleUpper !== 'ADMIN') {
     return res.status(403).json({ code: 403, message: 'Anda tidak memiliki izin mengakses data ini.' });
   }
