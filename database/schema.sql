@@ -79,7 +79,7 @@ INSERT INTO profil_sdm (
     employee_id, nomor_pegawai, nama_lengkap, jabatan_id, status_kerja,
     email, nomor_telepon, rekening_bpjs, dokumen_identitas, is_arsip
 ) VALUES
-    ('01929b4a-5f10-7a22-9d44-3c8f1b2e7a90', 'SDM-2026-001', 'Sandy Walsh', '01929b4a-83a1-7d55-8b12-9f7c2e4a6b10', 'Karyawan', 'sandy.walsh@anaheimnimbus.co.id', '081234567890', 'BCA-1234567890 / BPJS-001', '3273010101900001', FALSE),
+    ('01929b4a-5f10-7a22-9d44-3c8f1b2e7a01', 'SDM-2026-001', 'Sandy Walsh', '01929b4a-83a1-7d55-8b12-9f7c2e4a6b10', 'Karyawan', 'sandy.walsh@anaheimnimbus.co.id', '081234567890', 'BCA-1234567890 / BPJS-001', '3273010101900001', FALSE),
     ('01a1598a-6356-7933-8239-589944b35d30', 'SDM-2026-002', 'Rina Maharani', '01929b4a-83a1-7d55-8b12-9f7c2e4a6b11', 'Kontrak', 'rina.maharani@anaheimnimbus.co.id', '081234567891', 'Mandiri-9876543210 / BPJS-002', '3273010202950002', FALSE),
     ('01a1598a-7777-7933-8239-589944b35d31', 'SDM-2026-003', 'Bagus Pratama', '01929b4a-83a1-7d55-8b12-9f7c2e4a6b13', 'Tenaga Ahli', 'bagus.pratama@anaheimnimbus.co.id', '081234567892', 'BNI-1122334455 / BPJS-003', '3273010303920003', FALSE),
     ('01a1598a-8888-7933-8239-589944b35d32', 'SDM-2026-004', 'Dewi Lestari', '01929b4a-83a1-7d55-8b12-9f7c2e4a6b1a', 'Karyawan', 'dewi.lestari@anaheimnimbus.co.id', '081234567893', 'BRI-5566778899 / BPJS-004', '3273010404930004', FALSE),
