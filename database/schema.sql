@@ -92,3 +92,116 @@ INSERT INTO riwayat_status (
 ) VALUES
     ('01929b4a-9000-7a11-8b22-1c3d4e5f6a70', '01929b4a-5f10-7a22-9d44-3c8f1b2e7a90', 'Kontrak', 'Karyawan', '2026-01-15', 'Pengangkatan pegawai tetap awal tahun', '01929b4a-71f0-7c10-9a3d-5e2b8f1c4d60')
 ON CONFLICT DO NOTHING;
+
+-- ============================================================================
+-- SEED TAMBAHAN: SINKRONISASI DATASET IDENTITAS KELOMPOK F-1 (INTEGRASI LINTAS TIM)
+-- ============================================================================
+INSERT INTO profil_sdm (
+  employee_id,
+  nomor_pegawai,
+  nama_lengkap,
+  jabatan_id,
+  status_kerja,
+  email,
+  nomor_telepon,
+  rekening_bpjs,
+  dokumen_identitas,
+  is_arsip
+) VALUES
+  (
+    '01929b4a-5f10-7a22-9d44-3c8f1b2e7a9f',
+    'SDM-2026-101',
+    'Super Admin',
+    (SELECT jabatan_id FROM profil_sdm LIMIT 1),
+    'Karyawan',
+    'super.admin@anaheimnimbus.co.id',
+    '081200000101',
+    'BCA-1000000101 / BPJS-101',
+    '3273010101900101',
+    FALSE
+  ),
+  (
+    '01929b4a-5f10-7a22-9d44-3c8f1b2e7a90',
+    'SDM-2026-102',
+    'Yuril Salsabila',
+    (SELECT jabatan_id FROM profil_sdm LIMIT 1),
+    'Karyawan',
+    'yuril.salsabila@anaheimnimbus.co.id',
+    '081200000102',
+    'BCA-1000000102 / BPJS-102',
+    '3273010101910102',
+    FALSE
+  ),
+  (
+    '01929b4a-5f10-7a22-9d44-3c8f1b2e7a92',
+    'SDM-2026-103',
+    'Dwi Saputra',
+    (SELECT jabatan_id FROM profil_sdm LIMIT 1),
+    'Karyawan',
+    'dwi.saputra@anaheimnimbus.co.id',
+    '081200000103',
+    'BCA-1000000103 / BPJS-103',
+    '3273010101950103',
+    FALSE
+  ),
+  (
+    '01929b4a-5f10-7a22-9d44-3c8f1b2e7a93',
+    'SDM-2026-104',
+    'Amaliyah',
+    (SELECT jabatan_id FROM profil_sdm LIMIT 1),
+    'Tenaga Ahli',
+    'amaliyah@anaheimnimbus.co.id',
+    '081200000104',
+    'BCA-1000000104 / BPJS-104',
+    '3273010101940104',
+    FALSE
+  ),
+  (
+    '01929b4a-5f10-7a22-9d44-3c8f1b2e7a94',
+    'SDM-2026-105',
+    'Icha Aprilia',
+    (SELECT jabatan_id FROM profil_sdm LIMIT 1),
+    'Nonaktif',
+    'icha.aprilia@anaheimnimbus.co.id',
+    '081200000105',
+    'BCA-1000000105 / BPJS-105',
+    '3273010101930105',
+    TRUE
+  ),
+  (
+    '01929b4a-5f10-7a22-9d44-3c8f1b2e7a95',
+    'SDM-2026-106',
+    'Maelani',
+    (SELECT jabatan_id FROM profil_sdm LIMIT 1),
+    'Karyawan',
+    'maelani.tw@anaheimnimbus.co.id',
+    '081200000106',
+    'BCA-1000000106 / BPJS-106',
+    '3273010101960106',
+    FALSE
+  ),
+  (
+    '01929b4a-5f10-7a22-9d44-3c8f1b2e7a96',
+    'SDM-2026-107',
+    'Amaliyah (Technical Lead)',
+    (SELECT jabatan_id FROM profil_sdm LIMIT 1),
+    'Karyawan',
+    'amaliyah.tl@anaheimnimbus.co.id',
+    '081200000107',
+    'BCA-1000000107 / BPJS-107',
+    '3273010101940107',
+    FALSE
+  ),
+  (
+    '01929b4a-5f10-7a22-9d44-3c8f1b2e7a97',
+    'SDM-2026-108',
+    'Account Manager',
+    (SELECT jabatan_id FROM profil_sdm LIMIT 1),
+    'Karyawan',
+    'account.manager@anaheimnimbus.co.id',
+    '081200000108',
+    'BCA-1000000108 / BPJS-108',
+    '3273010101920108',
+    FALSE
+  )
+ON CONFLICT (employee_id) DO NOTHING;

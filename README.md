@@ -16,6 +16,19 @@ Layanan ini bertanggung jawab mengelola seluruh data induk pegawai (*Master SDM*
 
 * **Keamanan & Otorisasi:** Bearer Token (JWT) terintergrasi dengan Layanan F-1
 
+## Spesifikasi API & Autentikasi (OpenAPI v1.2.0)
+
+Kontrak API resmi layanan Master SDM (Kelompok F-2) mengacu pada spesifikasi **OpenAPI v1.2.0**. Seluruh permintaan ke endpoint terproteksi wajib menggunakan **Bearer JWT** yang diterbitkan oleh layanan Identitas & Hak Akses (**Kelompok F-1**).
+
+### Cara Mendapatkan Token Uji (F-1)
+Kirim permintaan login ke layanan F-1 (`http://127.0.0.1:4100/auth/login`):
+
+```json
+{
+  "username": "yuril.salsabila",
+  "password": "Password123!"
+}
+
 ## 📑 Kesepakatan Integrasi & Standar Data
 
 Modul ini sepenuhnya mengacu pada **Daftar Kontrak API F-1 v1.0 Final** dan **Daftar Kontrak API F-2 v0.1/v1.1**:
@@ -189,3 +202,5 @@ Authorization: Bearer <token_simulasi>
 * **Asep Saepul Milah**
   
 * **Ade Rizqy Maulana**
+
+* **Fauzy Ahmad Rhamdani**
