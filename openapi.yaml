@@ -189,6 +189,15 @@ paths:
                             type: array
                             items:
                               $ref: '#/components/schemas/RiwayatStatus'
+        '400':
+          description: employeeId bukan UUID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: 400
+                message: Format employeeId tidak valid. Gunakan UUID.
         '401':
           $ref: '#/components/responses/401Unauthorized'
         '404':
@@ -345,7 +354,7 @@ paths:
                   eventId: 01a256b5-2a5d-796a-8957-81e9c53e2f13
                   correlationId: req-kontak-001
         '400':
-          description: email dan nomorTelepon sama-sama kosong, atau x-correlation-id lebih dari 100 karakter.
+          description: employeeId bukan UUID, email dan nomorTelepon sama-sama kosong, atau x-correlation-id lebih dari 100 karakter.
           content:
             application/json:
               schema:
@@ -413,6 +422,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SDMReference'
+        '400':
+          description: employeeId bukan UUID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: 400
+                message: Format employeeId tidak valid. Gunakan UUID.
         '401':
           $ref: '#/components/responses/401Unauthorized'
         '404':
@@ -455,6 +473,15 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/AuditLog'
+        '400':
+          description: objectId bukan UUID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: 400
+                message: Format objectId tidak valid. Gunakan UUID.
         '401':
           $ref: '#/components/responses/401Unauthorized'
         '403':
