@@ -62,6 +62,7 @@ paths:
       operationId: listSdm
       summary: Ambil Daftar SDM
       tags: [Profil SDM]
+      description: Field `email` dan `nomorTelepon` hanya dikirim kepada COO/ADMIN (BR-03).
       parameters:
         - name: includeArsip
           in: query
@@ -170,6 +171,7 @@ paths:
       operationId: getSdmById
       summary: Ambil Detail Profil SDM
       tags: [Profil SDM]
+      description: Field `email` dan `nomorTelepon` hanya dikirim kepada COO/ADMIN dan pemilik profil (BR-03).
       responses:
         '200':
           description: Detail profil SDM beserta riwayat status kerja.
@@ -386,6 +388,15 @@ paths:
               example:
                 code: 500
                 message: Gagal memperbarui kontak profil SDM.
+        '503':
+          description: Pemilik profil tidak dapat diverifikasi ke F-1. Tidak ada perubahan data.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: 503
+                message: Kepemilikan profil tidak dapat diverifikasi ke layanan identitas F-1. Coba lagi beberapa saat.
 
   /referensi/sdm/{employeeId}:
     get:

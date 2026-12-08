@@ -15,6 +15,29 @@ const getActor = (req: Request) => {
   };
 };
 
+// BR-03: hanya COO/ADMIN yang boleh melihat dan mengelola kontak semua pegawai
+const isCooOrAdmin = (req: Request) => ['COO', 'ADMIN'].includes(String(getActor(req).actorRole).toUpperCase());
+
+// JWT F-1 hanya membawa accountId, jadi employeeId pemilik akun ditanyakan ke F-1.
+// Mengembalikan null jika pemilik tidak dapat dipastikan; pemanggil wajib menolak akses.
+const getOwnEmployeeId = async (req: Request): Promise<string | null> => {
+  try {
+    const f1Url = process.env.F1_BASE_URL || 'http://127.0.0.1:4100';
+    const f1Res = await fetch(`${f1Url}/identity/accounts/${getActor(req).actorId}`, {
+      headers: { Authorization: String(req.headers.authorization) },
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!f1Res.ok) return null;
+    const f1Data: any = await f1Res.json();
+    return f1Data.employeeId || f1Data.data?.employeeId || null;
+  } catch {
+    return null;
+  }
+};
+
+// Menghapus email dan nomor telepon dari profil sebelum dikirim ke pengguna yang tidak berhak
+const tanpaKontak = ({ email, nomorTelepon, ...profil }: any) => profil;
+
 // GET /api/v1/jabatan
 export const getAllJabatan = async (_req: Request, res: Response) => {
   try {
@@ -48,7 +71,8 @@ export const getAllSdm = async (req: Request, res: Response) => {
       ORDER BY p.nomor_pegawai ASC
     `;
     const result = await pool.query(query);
-    return res.status(200).json({ total: result.rowCount, data: result.rows });
+    const data = isCooOrAdmin(req) ? result.rows : result.rows.map(tanpaKontak);
+    return res.status(200).json({ total: result.rowCount, data });
   } catch (error: any) {
     return res.status(500).json({ code: 500, message: error.message });
   }
@@ -85,12 +109,15 @@ export const getSdmById = async (req: Request, res: Response) => {
       `SELECT riwayat_id AS "riwayatId", status_lama AS "statusLama", status_baru AS "statusBaru",
               tanggal_efektif AS "tanggalEfektif", alasan_perubahan AS "alasanPerubahan", created_at AS "createdAt"
        FROM riwayat_status WHERE employee_id = $1 ORDER BY created_at DESC`,
-      [employeeId]
+      [employeeId],
     );
+
+    // Kontak hanya untuk COO/ADMIN dan pemilik profil
+    const bolehLihatKontak = isCooOrAdmin(req) || (await getOwnEmployeeId(req)) === result.rows[0].employeeId;
 
     return res.status(200).json({
       data: {
-        ...result.rows[0],
+        ...(bolehLihatKontak ? result.rows[0] : tanpaKontak(result.rows[0])),
         riwayatStatus: riwayat.rows,
       },
     });
@@ -129,16 +156,7 @@ export const getReferensiSdm = async (req: Request, res: Response) => {
 
 // POST /api/v1/sdm (BR-01: Unikasi & Batas Format Nomor Pegawai)
 export const createSdm = async (req: Request, res: Response) => {
-  const {
-    nomorPegawai,
-    namaLengkap,
-    jabatanId,
-    statusKerja,
-    email,
-    nomorTelepon,
-    rekeningBpjs,
-    dokumenIdentitas,
-  } = req.body;
+  const { nomorPegawai, namaLengkap, jabatanId, statusKerja, email, nomorTelepon, rekeningBpjs, dokumenIdentitas } = req.body;
 
   if (!nomorPegawai || !namaLengkap || !jabatanId || !statusKerja) {
     return res.status(400).json({
@@ -180,17 +198,7 @@ export const createSdm = async (req: Request, res: Response) => {
       RETURNING *;
     `;
 
-    const insertRes = await client.query(insertQuery, [
-      employeeId,
-      normalizedNomor,
-      namaLengkap.trim(),
-      jabatanId,
-      statusKerja,
-      email || null,
-      nomorTelepon || null,
-      rekeningBpjs || null,
-      dokumenIdentitas || null,
-    ]);
+    const insertRes = await client.query(insertQuery, [employeeId, normalizedNomor, namaLengkap.trim(), jabatanId, statusKerja, email || null, nomorTelepon || null, rekeningBpjs || null, dokumenIdentitas || null]);
 
     const createdSdm = insertRes.rows[0];
 
@@ -277,10 +285,7 @@ export const updateStatusKerja = async (req: Request, res: Response) => {
   try {
     await client.query('BEGIN');
 
-    const currentRes = await client.query(
-      'SELECT * FROM profil_sdm WHERE employee_id = $1 FOR UPDATE',
-      [employeeId]
-    );
+    const currentRes = await client.query('SELECT * FROM profil_sdm WHERE employee_id = $1 FOR UPDATE', [employeeId]);
 
     if (currentRes.rowCount === 0) {
       await client.query('ROLLBACK');
@@ -309,7 +314,7 @@ export const updateStatusKerja = async (req: Request, res: Response) => {
     const updateRes = await client.query(
       `UPDATE profil_sdm SET status_kerja = $1, updated_at = NOW()
        WHERE employee_id = $2 RETURNING *`,
-      [statusBaru, employeeId]
+      [statusBaru, employeeId],
     );
     const afterData = updateRes.rows[0];
 
@@ -317,7 +322,7 @@ export const updateStatusKerja = async (req: Request, res: Response) => {
       `INSERT INTO riwayat_status (
         riwayat_id, employee_id, status_lama, status_baru, tanggal_efektif, alasan_perubahan, dilakukan_oleh
       ) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [uuidv7(), employeeId, beforeData.status_kerja, statusBaru, tanggalEfektif, alasanPerubahan.trim(), actorId]
+      [uuidv7(), employeeId, beforeData.status_kerja, statusBaru, tanggalEfektif, alasanPerubahan.trim(), actorId],
     );
 
     const auditRecord = await writeAuditLog(client, {
@@ -376,10 +381,7 @@ export const archiveSdm = async (req: Request, res: Response) => {
   try {
     await client.query('BEGIN');
 
-    const currentRes = await client.query(
-      'SELECT * FROM profil_sdm WHERE employee_id = $1 FOR UPDATE',
-      [employeeId]
-    );
+    const currentRes = await client.query('SELECT * FROM profil_sdm WHERE employee_id = $1 FOR UPDATE', [employeeId]);
 
     if (currentRes.rowCount === 0) {
       await client.query('ROLLBACK');
@@ -399,7 +401,7 @@ export const archiveSdm = async (req: Request, res: Response) => {
     const updateRes = await client.query(
       `UPDATE profil_sdm SET is_arsip = TRUE, updated_at = NOW()
        WHERE employee_id = $1 RETURNING *`,
-      [employeeId]
+      [employeeId],
     );
     const afterData = updateRes.rows[0];
 
@@ -453,11 +455,7 @@ export const updateKontakMandiri = async (req: Request, res: Response) => {
   const roleUpper = String(actorRole).toUpperCase();
 
   // Tolak jika pegawai biasa mencoba mengubah field manajerial lewat endpoint kontak
-  if (
-    roleUpper !== 'COO' &&
-    roleUpper !== 'ADMIN' &&
-    (statusKerja !== undefined || jabatanId !== undefined || nomorPegawai !== undefined)
-  ) {
+  if (roleUpper !== 'COO' && roleUpper !== 'ADMIN' && (statusKerja !== undefined || jabatanId !== undefined || nomorPegawai !== undefined)) {
     return res.status(403).json({
       code: 403,
       message: 'Akses ditolak: Pegawai hanya diperbolehkan mengubah email dan nomor telepon pribadi.',
@@ -471,16 +469,30 @@ export const updateKontakMandiri = async (req: Request, res: Response) => {
     });
   }
 
+  // Selain COO/ADMIN hanya boleh mengubah profil sendiri. Jika pemilik tidak dapat dipastikan, tolak.
+  if (!isCooOrAdmin(req)) {
+    const ownEmployeeId = await getOwnEmployeeId(req);
+    if (!ownEmployeeId) {
+      return res.status(503).json({
+        code: 503,
+        message: 'Kepemilikan profil tidak dapat diverifikasi ke layanan identitas F-1. Coba lagi beberapa saat.',
+      });
+    }
+    if (ownEmployeeId !== employeeId.toLowerCase()) {
+      return res.status(403).json({
+        code: 403,
+        message: 'Akses ditolak: Anda tidak dapat mengubah profil SDM milik pegawai lain.',
+      });
+    }
+  }
+
   const correlationId = (req.headers['x-correlation-id'] as string) || uuidv7();
   const client = await pool.connect();
 
   try {
     await client.query('BEGIN');
 
-    const currentRes = await client.query(
-      'SELECT * FROM profil_sdm WHERE employee_id = $1 FOR UPDATE',
-      [employeeId]
-    );
+    const currentRes = await client.query('SELECT * FROM profil_sdm WHERE employee_id = $1 FOR UPDATE', [employeeId]);
 
     if (currentRes.rowCount === 0) {
       await client.query('ROLLBACK');
@@ -488,36 +500,6 @@ export const updateKontakMandiri = async (req: Request, res: Response) => {
     }
 
     const beforeData = currentRes.rows[0];
-
-    // Verifikasi kepemilikan profil jika bukan COO/ADMIN
-    if (roleUpper !== 'COO' && roleUpper !== 'ADMIN') {
-      const userObj = (req as any).user || {};
-      let linkedEmployeeId = userObj.employeeId;
-
-      // Cek ke layanan identitas F-1 jika klaim JWT hanya membawa accountId
-      if (!linkedEmployeeId && req.headers.authorization) {
-        try {
-          const f1Url = process.env.F1_BASE_URL || 'http://127.0.0.1:4100';
-          const f1Res = await fetch(`${f1Url}/identity/accounts/${actorId}`, {
-            headers: { Authorization: req.headers.authorization },
-          });
-          if (f1Res.ok) {
-            const f1Data: any = await f1Res.json();
-            linkedEmployeeId = f1Data.employeeId || f1Data.data?.employeeId;
-          }
-        } catch {
-          // Lanjutkan pengecekan fallback
-        }
-      }
-
-      if (linkedEmployeeId && linkedEmployeeId !== employeeId) {
-        await client.query('ROLLBACK');
-        return res.status(403).json({
-          code: 403,
-          message: 'Akses ditolak: Anda tidak dapat mengubah profil SDM milik pegawai lain.',
-        });
-      }
-    }
 
     const newEmail = email !== undefined ? String(email).trim() : beforeData.email;
     const newPhone = nomorTelepon !== undefined ? String(nomorTelepon).trim() : beforeData.nomor_telepon;
@@ -527,7 +509,7 @@ export const updateKontakMandiri = async (req: Request, res: Response) => {
        SET email = $1, nomor_telepon = $2, updated_at = NOW()
        WHERE employee_id = $3
        RETURNING *`,
-      [newEmail, newPhone, employeeId]
+      [newEmail, newPhone, employeeId],
     );
     const afterData = updateRes.rows[0];
 
