@@ -203,5 +203,65 @@ INSERT INTO profil_sdm (
     'BCA-1000000108 / BPJS-108',
     '3273010101920108',
     FALSE
+  ),
+  (
+    '01929b4a-5f10-7a22-9d44-3c8f1b2e7a98',
+    'SDM-2026-109',
+    'PM Uji',
+    (SELECT jabatan_id FROM profil_sdm LIMIT 1),
+    'Karyawan',
+    'pm.uji@anaheimnimbus.co.id',
+    '081200000109',
+    'BCA-1000000109 / BPJS-109',
+    '3273010101900109',
+    FALSE
+  ),
+  (
+    '01929b4a-5f10-7a22-9d44-3c8f1b2e7a99',
+    'SDM-2026-110',
+    'CEO Uji',
+    (SELECT jabatan_id FROM profil_sdm LIMIT 1),
+    'Karyawan',
+    'ceo.uji@anaheimnimbus.co.id',
+    '081200000110',
+    'BCA-1000000110 / BPJS-110',
+    '3273010101900110',
+    FALSE
+  ),
+  (
+    '01929b4a-5f10-7a22-9d44-3c8f1b2e7a9a',
+    'SDM-2026-111',
+    'CTO Uji',
+    (SELECT jabatan_id FROM profil_sdm LIMIT 1),
+    'Karyawan',
+    'cto.uji@anaheimnimbus.co.id',
+    '081200000111',
+    'BCA-1000000111 / BPJS-111',
+    '3273010101900111',
+    FALSE
+  ),
+  (
+    '01929b4a-5f10-7a22-9d44-3c8f1b2e7a9b',
+    'SDM-2026-112',
+    'CFO Uji',
+    (SELECT jabatan_id FROM profil_sdm LIMIT 1),
+    'Karyawan',
+    'cfo.uji@anaheimnimbus.co.id',
+    '081200000112',
+    'BCA-1000000112 / BPJS-112',
+    '3273010101900112',
+    FALSE
+  ),
+  (
+    '01929b4a-5f10-7a22-9d44-3c8f1b2e7a9c',
+    'SDM-2026-113',
+    'Service Account F-4',
+    (SELECT jabatan_id FROM profil_sdm LIMIT 1),
+    'Karyawan',
+    'svc.f4@anaheimnimbus.co.id',
+    '081200000113',
+    'BCA-1000000113 / BPJS-113',
+    '3273010101900113',
+    FALSE
   )
 ON CONFLICT (employee_id) DO NOTHING;
