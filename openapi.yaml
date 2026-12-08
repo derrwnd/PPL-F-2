@@ -287,6 +287,106 @@ paths:
         '500':
           $ref: '#/components/responses/500AuditRollback'
 
+  /sdm/{employeeId}/kontak:
+    parameters:
+      - $ref: '#/components/parameters/EmployeeId'
+
+    patch:
+      operationId: updateKontakMandiri
+      summary: Ubah Kontak SDM (BR-03)
+      tags: [Profil SDM]
+      description: |
+        Mengubah `email` dan/atau `nomorTelepon`. Pegawai hanya boleh mengubah kontak miliknya sendiri;
+        COO/ADMIN boleh mengubah kontak semua pegawai. Field yang tidak dikirim tidak berubah.
+        Perubahan dan catatan audit (`UBAH_KONTAK_MANDIRI`) ditulis dalam satu transaksi.
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Minimal salah satu field wajib diisi.
+              anyOf:
+                - required: [email]
+                - required: [nomorTelepon]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: dwi.saputra@example.com
+                nomorTelepon:
+                  type: string
+                  example: '081200000103'
+      responses:
+        '200':
+          description: Kontak berhasil diperbarui.
+          headers:
+            x-correlation-id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MutationResult'
+              example:
+                message: Kontak profil SDM berhasil diperbarui.
+                data:
+                  employeeId: 01929b4a-5f10-7a22-9d44-3c8f1b2e7a92
+                  nomorPegawai: SDM-2026-103
+                  namaLengkap: Dwi Saputra
+                  email: dwi.saputra@example.com
+                  nomorTelepon: '081200000103'
+                  rekeningBpjs: '•••• •••• ••••'
+                  dokumenIdentitas: '•••• •••• ••••'
+                audit:
+                  eventId: 01a256b5-2a5d-796a-8957-81e9c53e2f13
+                  correlationId: req-kontak-001
+        '400':
+          description: email dan nomorTelepon sama-sama kosong, atau x-correlation-id lebih dari 100 karakter.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: 400
+                message: Minimal salah satu dari email atau nomorTelepon wajib diisi.
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          description: Selain COO/ADMIN mengubah kontak pegawai lain, atau mengirim statusKerja, jabatanId, atau nomorPegawai.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                milikOrangLain:
+                  value:
+                    code: 403
+                    message: 'Akses ditolak: Anda tidak dapat mengubah profil SDM milik pegawai lain.'
+                fieldTerlarang:
+                  value:
+                    code: 403
+                    message: 'Akses ditolak: Pegawai hanya diperbolehkan mengubah email dan nomor telepon pribadi.'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '409':
+          $ref: '#/components/responses/409DuplicateCorrelation'
+        '500':
+          description: Kontak gagal diperbarui dan transaksi dibatalkan.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - type: object
+                    properties:
+                      detail:
+                        type: string
+              example:
+                code: 500
+                message: Gagal memperbarui kontak profil SDM.
+
   /referensi/sdm/{employeeId}:
     get:
       operationId: getReferensiSdm
@@ -484,7 +584,7 @@ components:
         employeeId:
           type: string
           format: uuid
-          example: 01929b4a-5f10-7a22-9d44-3c8f1b2e7a90
+          example: 01929b4a-5f10-7a22-9d44-3c8f1b2e7a01
         nomorPegawai:
           type: string
           example: SDM-2026-001
