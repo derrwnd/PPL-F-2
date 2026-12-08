@@ -90,7 +90,7 @@ ON CONFLICT DO NOTHING;
 INSERT INTO riwayat_status (
     riwayat_id, employee_id, status_lama, status_baru, tanggal_efektif, alasan_perubahan, dilakukan_oleh
 ) VALUES
-    ('01929b4a-9000-7a11-8b22-1c3d4e5f6a70', '01929b4a-5f10-7a22-9d44-3c8f1b2e7a90', 'Kontrak', 'Karyawan', '2026-01-15', 'Pengangkatan pegawai tetap awal tahun', '01929b4a-71f0-7c10-9a3d-5e2b8f1c4d60')
+    ('01929b4a-9000-7a11-8b22-1c3d4e5f6a70', '01929b4a-5f10-7a22-9d44-3c8f1b2e7a01', 'Kontrak', 'Karyawan', '2026-01-15', 'Pengangkatan pegawai tetap awal tahun', '01929b4a-71f0-7c10-9a3d-5e2b8f1c4d60')
 ON CONFLICT DO NOTHING;
 
 -- ============================================================================
