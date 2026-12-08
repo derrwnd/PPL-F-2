@@ -23,7 +23,7 @@ Kirim permintaan login ke layanan F-1 (`POST http://127.0.0.1:4100/auth/login`):
 
 ```json
 {
-  "username": "yuril.salsabila",
+  "emailOrUsername": "yuril.salsabila",
   "password": "Password123!"
 }
 ```
@@ -35,16 +35,18 @@ Authorization: Bearer <accessToken>
 x-correlation-id: <id-pelacakan-opsional>
 ```
 
+`x-correlation-id` maksimal 100 karakter. Untuk `POST`, `PATCH`, dan `DELETE`, gunakan ID baru pada setiap permintaan; ID yang sudah tercatat di jejak audit ditolak dengan `409`.
+
 ## 📑 Kesepakatan Integrasi & Standar Data
 
 Modul ini sepenuhnya mengacu pada **Kontrak API F-1** dan **Spesifikasi OpenAPI F-2 v1.2.0**:
 
 1. **Format Identifier (ID):**
-   - Primary Key teknis (`employeeId`, `jabatanId`, `riwayatId`, `dokumenId`, `akunId`) menggunakan format **`string (UUID v7)`** yang dihasilkan otomatis oleh sistem atau diselaraskan dengan identitas F-1.
-   - Identitas internal manual NIP/NIK yang diinput COO/Admin diwadahi pada atribut **`nomorPegawai`**.
-2. **Format Waktu:** Menggunakan standar **ISO 8601 UTC** (`YYYY-MM-DDTHH:mm:ssZ`) untuk *timestamp* audit (`dibuatPada`, `diubahPada`) dan format `YYYY-MM-DD` untuk tanggal bisnis (`tanggalEfektif`).
-3. **Format Status Enum:** Ditulis menggunakan huruf kecil (*lowercase*), contoh: `komisaris`, `direksi`, `karyawan`, `kontrak`, `mitra`, `tenaga_ahli`.
-4. **Perlindungan Atribut Sensitif:** Data sensitif (`rekeningBpjs` dan `dokumenIdentitas`) otomatis disamarkan menjadi `"•••• •••• ••••"` pada respons API dan rekaman audit.
+   - Primary Key teknis (`employeeId`, `jabatanId`, `riwayatId`, `eventId`) menggunakan format **`string (UUID v7)`** yang dihasilkan otomatis oleh sistem atau diselaraskan dengan identitas F-1.
+   - Identitas internal manual NIP/NIK yang diinput COO/Admin diwadahi pada atribut **`nomorPegawai`** dengan format `SDM-2026-001` sampai `SDM-2026-999`.
+2. **Format Waktu:** Menggunakan standar **ISO 8601 UTC** (`YYYY-MM-DDTHH:mm:ssZ`) untuk *timestamp* (`createdAt`, `updatedAt`, `waktu`) dan format `YYYY-MM-DD` untuk tanggal bisnis (`tanggalEfektif`).
+3. **Format Status Kerja:** Nilai yang diterima adalah `Karyawan`, `Kontrak`, `Tenaga Ahli`, `Magang`, dan `Mitra`. Penulisan huruf besar dan kecil harus sama persis; `kontrak` ditolak dengan `400`.
+4. **Perlindungan Atribut Sensitif:** Data sensitif (`rekeningBpjs` dan `dokumenIdentitas`) tidak dikirim pada daftar, detail, dan referensi SDM, serta disamarkan menjadi `"•••• •••• ••••"` pada respons ubah kontak dan rekaman audit. `email` dan `nomorTelepon` pada daftar SDM hanya dikirim kepada `COO` dan `ADMIN`; pada detail profil juga kepada pemilik profil.
 5. **Otorisasi Lintas Layanan:** Menggunakan *Header Authorization* (`Bearer <accessToken>`) yang divalidasi berdasarkan `roleCode` dari layanan F-1.
 
 ## 🚀 Panduan Memulai (Quick Start)
@@ -68,15 +70,23 @@ npm install
 
 ### 4. Konfigurasi Environment (`.env`)
 
-Buat berkas `.env` di akar direktori proyek dan sesuaikan konfigurasi port, koneksi PostgreSQL, kunci rahasia JWT (sama dengan F-1), serta URL layanan F-1:
+Salin `.env.example` menjadi `.env`:
 
-```env
-PORT=8080
-DATABASE_URL=postgresql://postgres:password@localhost:5432/erp_f2_sdm
-JWT_SECRET=isi_sama_persis_dengan_JWT_SECRET_F1
-APP_COMMIT_SHA=v1.1.0-minggu9
-F1_BASE_URL=http://127.0.0.1:4100
+```bash
+cp .env.example .env
 ```
+
+Lalu sesuaikan nilainya:
+
+| Variabel | Keterangan |
+| :--- | :--- |
+| `PORT` | Port server F-2, bawaan `8080` |
+| `DATABASE_URL` | Koneksi PostgreSQL (wajib) |
+| `JWT_SECRET` | Harus sama persis dengan `JWT_SECRET` F-1 (wajib) |
+| `F1_BASE_URL` | Alamat layanan F-1, bawaan `http://127.0.0.1:4100` |
+| `APP_COMMIT_SHA` | Versi yang dicatat di jejak audit |
+
+Berkas `.env` berisi rahasia dan tidak boleh di-commit.
 
 ### 5. Inisialisasi Database & Data Awal (`database/schema.sql`)
 
@@ -87,6 +97,8 @@ node database/setup.js
 ```
 
 *(Alternatif: buat database `erp_f2_sdm` secara manual di pgAdmin 4, lalu eksekusi isi berkas `database/schema.sql`).*
+
+Skrip ini tidak mengubah data yang sudah ada. Untuk mendapatkan data awal terbaru, arahkan `DATABASE_URL` ke nama database baru, lalu jalankan skripnya lagi.
 
 ### 6. Menjalankan Server Lokal
 
@@ -103,15 +115,17 @@ Base URL: `http://localhost:8080/api/v1`
 
 | Metode | Endpoint | Deskripsi | Akses Peran |
 | :--- | :--- | :--- | :--- |
-| **GET** | `/sdm` | Mencari dan menampilkan daftar profil SDM | Semua Peran Aktif |
+| **GET** | `/jabatan` | Menampilkan daftar master jabatan | Semua Peran |
+| **GET** | `/sdm` | Menampilkan daftar profil SDM aktif; `?includeArsip=true` menyertakan arsip | Semua Peran (kontak hanya untuk `COO`, `ADMIN`) |
 | **POST** | `/sdm` | Menambahkan profil SDM baru | `COO`, `ADMIN` |
-| **GET** | `/sdm/:employeeId` | Menampilkan detail profil SDM | Semua Peran Aktif |
-| **PUT** | `/sdm/:employeeId` | Memperbarui data profil SDM secara penuh | `COO`, `ADMIN` |
-| **PATCH** | `/sdm/:employeeId/kontak` | Pembaruan kontak pribadi (`email`, `nomorTelepon`) | Pemilik Profil (*Self-Service*) |
+| **GET** | `/sdm/:employeeId` | Menampilkan detail profil SDM dan riwayat status | Semua Peran (kontak hanya untuk `COO`, `ADMIN`, dan pemilik profil) |
+| **PATCH** | `/sdm/:employeeId/kontak` | Pembaruan kontak pribadi (`email`, `nomorTelepon`) | Pemilik Profil, `COO`, `ADMIN` |
 | **PATCH** | `/sdm/:employeeId/status` | Memperbarui status kerja dan mencatat riwayat status | `COO`, `ADMIN` |
-| **PATCH** | `/sdm/:employeeId/arsip` | Mengarsipkan (*soft-delete*) profil SDM | `COO`, `ADMIN` |
-| **GET** | `/referensi/sdm/:employeeId` | Menyediakan data referensi aman untuk F-1 & ERP | Layanan Internal Terotorisasi |
-| **GET** | `/audit-logs` | Membaca rekaman jejak audit transaksi (*immutable*) | `COO`, `ADMIN` |
+| **DELETE** | `/sdm/:employeeId` | Mengarsipkan (*soft-delete*) profil SDM | `COO`, `ADMIN` |
+| **GET** | `/referensi/sdm/:employeeId` | Menyediakan data referensi SDM untuk modul lain | Semua Peran |
+| **GET** | `/audit-logs` | Membaca maksimal 100 jejak audit terbaru; filter `objectId` dan `aksi` | `COO`, `ADMIN` |
+
+Semua endpoint memerlukan token F-1. Jika F-1 tidak dapat dihubungi, perubahan kontak oleh selain `COO` dan `ADMIN` ditolak dengan `503`, dan pemilik profil belum dapat melihat kontaknya.
 
 ## 📝 Contoh Pengujian Endpoint API
 
@@ -121,30 +135,30 @@ Base URL: `http://localhost:8080/api/v1`
 - **Headers:**
   - `Authorization: Bearer <accessToken_COO>`
   - `x-correlation-id: req-sdm-list-001`
-- **Response (`200 OK`):**
+- **Response (`200 OK`), dipersingkat menjadi satu profil:**
 
 ```json
 {
-  "items": [
+  "total": 16,
+  "data": [
     {
       "employeeId": "01929b4a-5f10-7a22-9d44-3c8f1b2e7a01",
       "nomorPegawai": "SDM-2026-001",
       "namaLengkap": "Sandy Walsh",
       "jabatanId": "01929b4a-83a1-7d55-8b12-9f7c2e4a6b10",
-      "namaJabatan": "Project Manager",
-      "statusKerja": "karyawan",
-      "email": "sandy.walsh@example.com",
-      "nomorTelepon": "081200000001",
-      "rekeningBpjs": "•••• •••• ••••",
-      "dokumenIdentitas": "•••• •••• ••••",
-      "dibuatPada": "2026-10-20T10:00:00Z"
+      "jabatan": "Project Manager",
+      "statusKerja": "Karyawan",
+      "email": "sandy.walsh@anaheimnimbus.co.id",
+      "nomorTelepon": "081234567890",
+      "isArsip": false,
+      "createdAt": "2026-12-08T18:31:59.556Z",
+      "updatedAt": "2026-12-08T18:31:59.556Z"
     }
-  ],
-  "page": 1,
-  "limit": 20,
-  "total": 1
+  ]
 }
 ```
+
+Untuk peran selain `COO` dan `ADMIN`, `email` dan `nomorTelepon` tidak disertakan.
 
 ### 2. Tambah Profil SDM Baru (Kasus Berhasil)
 
@@ -157,10 +171,10 @@ Base URL: `http://localhost:8080/api/v1`
 
 ```json
 {
-  "nomorPegawai": "SDM-2026-002",
-  "namaLengkap": "Rina Maharani",
-  "jabatanId": "01929b4a-83a1-7d55-8b12-9f7c2e4a6b10",
-  "statusKerja": "kontrak"
+  "nomorPegawai": "SDM-2026-150",
+  "namaLengkap": "Budi Santoso",
+  "jabatanId": "01929b4a-83a1-7d55-8b12-9f7c2e4a6b11",
+  "statusKerja": "Kontrak"
 }
 ```
 
@@ -168,28 +182,31 @@ Base URL: `http://localhost:8080/api/v1`
 
 ```json
 {
-  "employeeId": "01a1598a-6356-7933-8239-589944b35d30",
-  "nomorPegawai": "SDM-2026-002",
-  "namaLengkap": "Rina Maharani",
-  "jabatanId": "01929b4a-83a1-7d55-8b12-9f7c2e4a6b10",
-  "statusKerja": "kontrak",
-  "email": null,
-  "nomorTelepon": null,
-  "rekeningBpjs": "•••• •••• ••••",
-  "dokumenIdentitas": "•••• •••• ••••",
-  "dibuatPada": "2026-10-20T13:40:04.062Z"
+  "message": "Profil SDM berhasil ditambahkan.",
+  "data": {
+    "employeeId": "01a256ed-453b-7405-af64-3b86dcb1b98f",
+    "nomorPegawai": "SDM-2026-150",
+    "namaLengkap": "Budi Santoso",
+    "jabatanId": "01929b4a-83a1-7d55-8b12-9f7c2e4a6b11",
+    "statusKerja": "Kontrak",
+    "isArsip": false
+  },
+  "audit": {
+    "eventId": "01a256ed-453b-7405-af64-3b878933305b",
+    "correlationId": "req-sdm-create-001"
+  }
 }
 ```
 
 ### 3. Tambah Profil SDM Baru (Kasus Ditolak Duplikat)
 
-- **Request:** `POST http://localhost:8080/api/v1/sdm` (mengirim `nomorPegawai` yang sama)
+- **Request:** `POST http://localhost:8080/api/v1/sdm` dengan `nomorPegawai` yang sama dan `x-correlation-id` baru, misalnya `req-sdm-create-002`
 - **Response (`409 Conflict`):**
 
 ```json
 {
   "code": 409,
-  "message": "Nomor identitas internal sudah digunakan."
+  "message": "Nomor pegawai SDM-2026-150 sudah digunakan."
 }
 ```
 
