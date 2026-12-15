@@ -135,7 +135,7 @@ export const getSdmById = async (req: Request, res: Response) => {
     if (isCooOrAdmin(req)) {
       const riwayat = await pool.query(
         `SELECT riwayat_id AS "riwayatId", status_lama AS "statusLama", status_baru AS "statusBaru",
-                tanggal_efektif AS "tanggalEfektif", alasan_perubahan AS "alasanPerubahan",
+                to_char(tanggal_efektif, 'YYYY-MM-DD') AS "tanggalEfektif", alasan_perubahan AS "alasanPerubahan",
                 dilakukan_oleh AS "dilakukanOleh", created_at AS "createdAt"
          FROM riwayat_status WHERE employee_id = $1 ORDER BY created_at DESC`,
         [employeeId],
@@ -269,6 +269,7 @@ export const createSdm = async (req: Request, res: Response) => {
       audit: {
         eventId: auditRecord.event_id,
         correlationId: auditRecord.correlation_id,
+        waktu: auditRecord.waktu,
       },
     });
   } catch (error: any) {
@@ -404,6 +405,7 @@ export const updateProfilSdm = async (req: Request, res: Response) => {
       audit: {
         eventId: auditRecord.event_id,
         correlationId: auditRecord.correlation_id,
+        waktu: auditRecord.waktu,
       },
     });
   } catch (error: any) {
@@ -721,6 +723,7 @@ export const updateKontakMandiri = async (req: Request, res: Response) => {
       audit: {
         eventId: auditRecord.event_id,
         correlationId: auditRecord.correlation_id,
+        waktu: auditRecord.waktu,
       },
     });
   } catch (error: any) {

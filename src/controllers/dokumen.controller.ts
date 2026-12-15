@@ -83,7 +83,7 @@ export const getDokumen = async (req: Request, res: Response) => {
     }
 
     const result = await pool.query(
-      `SELECT jenis_dokumen AS "jenisDokumen", nama_file AS "namaFile",
+      `SELECT dokumen_id AS "dokumenId", jenis_dokumen AS "jenisDokumen", nama_file AS "namaFile",
               mime_type AS "mimeType", ukuran_byte AS "ukuranByte",
               diunggah_oleh AS "diunggahOleh", diunggah_pada AS "diunggahPada"
        FROM dokumen_sdm WHERE employee_id = $1 ORDER BY jenis_dokumen`,
@@ -174,14 +174,16 @@ const saveDokumen = async (req: Request, res: Response, replace: boolean) => {
          WHERE employee_id = $6 AND jenis_dokumen = $7
          RETURNING dokumen_id AS "dokumenId", jenis_dokumen AS "jenisDokumen",
                    nama_file AS "namaFile", mime_type AS "mimeType",
-                   ukuran_byte AS "ukuranByte", diunggah_pada AS "diunggahPada"`
+                   ukuran_byte AS "ukuranByte", diunggah_oleh AS "diunggahOleh",
+                   diunggah_pada AS "diunggahPada"`
     : `INSERT INTO dokumen_sdm (
            dokumen_id, employee_id, jenis_dokumen, nama_file, mime_type,
            ukuran_byte, isi_file, diunggah_oleh
          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          RETURNING dokumen_id AS "dokumenId", jenis_dokumen AS "jenisDokumen",
                    nama_file AS "namaFile", mime_type AS "mimeType",
-                   ukuran_byte AS "ukuranByte", diunggah_pada AS "diunggahPada"`;
+                   ukuran_byte AS "ukuranByte", diunggah_oleh AS "diunggahOleh",
+                   diunggah_pada AS "diunggahPada"`;
   const values = replace
     ? [namaFile, mimeType, contents.length, contents, actorId, employeeId, jenisDokumen]
     : [dokumenId, employeeId, jenisDokumen, namaFile, mimeType, contents.length, contents, actorId];
@@ -214,6 +216,7 @@ const saveDokumen = async (req: Request, res: Response, replace: boolean) => {
         namaFile: data.namaFile,
         mimeType: data.mimeType,
         ukuranByte: data.ukuranByte,
+        diunggahOleh: data.diunggahOleh,
         diunggahPada: data.diunggahPada,
       },
       kelengkapan: {

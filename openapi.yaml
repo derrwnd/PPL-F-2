@@ -1009,6 +1009,10 @@ components:
           format: date
         alasanPerubahan:
           type: string
+        dilakukanOleh:
+          type: string
+          format: uuid
+          description: accountId pengguna yang mengubah status.
         createdAt:
           type: string
           format: date-time

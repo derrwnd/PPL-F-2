@@ -68,7 +68,7 @@ export const createJabatan = async (req: Request, res: Response) => {
     return res.status(201).json({
       message: 'Jabatan berhasil ditambahkan.',
       data: { jabatanId, namaJabatan },
-      audit: { eventId: auditRecord.event_id, correlationId: auditRecord.correlation_id },
+      audit: { eventId: auditRecord.event_id, correlationId: auditRecord.correlation_id, waktu: auditRecord.waktu },
     });
   } catch (error: any) {
     await client.query('ROLLBACK');
@@ -140,7 +140,7 @@ export const updateJabatan = async (req: Request, res: Response) => {
     return res.status(200).json({
       message: 'Jabatan berhasil diperbarui.',
       data: { jabatanId, namaJabatan },
-      audit: { eventId: auditRecord.event_id, correlationId: auditRecord.correlation_id },
+      audit: { eventId: auditRecord.event_id, correlationId: auditRecord.correlation_id, waktu: auditRecord.waktu },
     });
   } catch (error: any) {
     await client.query('ROLLBACK');
