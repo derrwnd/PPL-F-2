@@ -3,11 +3,13 @@ import {
   getAllJabatan,
   getAllSdm,
   getSdmById,
+  getOwnSdm,
   getReferensiSdm,
   createSdm,
   updateProfilSdm,
   updateStatusKerja,
   updateKontakMandiri,
+  updateOwnKontak,
   archiveSdm,
 } from '../controllers/sdm.controller';
 import { createJabatan, updateJabatan } from '../controllers/jabatan.controller';
@@ -30,10 +32,12 @@ router.post('/jabatan', authenticateToken, requireCOOOrAdmin, createJabatan);
 router.patch('/jabatan/:jabatanId', authenticateToken, requireCOOOrAdmin, validateUuid('params', 'jabatanId'), updateJabatan);
 router.get('/referensi/sdm/:employeeId', authenticateToken, cekEmployeeId, getReferensiSdm);
 router.get('/sdm', authenticateToken, getAllSdm);
+router.get('/sdm/self', authenticateToken, getOwnSdm);
 router.get('/sdm/:employeeId', authenticateToken, cekEmployeeId, getSdmById);
 router.post('/sdm', authenticateToken, requireCOOOrAdmin, validateUuid('body', 'jabatanId'), createSdm);
 router.patch('/sdm/:employeeId', authenticateToken, requireCOOOrAdmin, cekEmployeeId, validateUuid('body', 'jabatanId'), updateProfilSdm);
 router.patch('/sdm/:employeeId/status', authenticateToken, requireCOOOrAdmin, cekEmployeeId, updateStatusKerja);
+router.patch('/sdm/self/kontak', authenticateToken, updateOwnKontak);
 router.patch('/sdm/:employeeId/kontak', authenticateToken, cekEmployeeId, updateKontakMandiri);
 router.delete('/sdm/:employeeId', authenticateToken, requireCOOOrAdmin, cekEmployeeId, archiveSdm);
 router.get('/sdm/:employeeId/dokumen', authenticateToken, requireCOOOrAdmin, cekEmployeeId, getDokumen);

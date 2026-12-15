@@ -407,22 +407,22 @@
             <h4 class="font-bold text-slate-700 border-b pb-2">Data Profil</h4>
             <div class="grid grid-cols-3 gap-2">
               <span class="text-slate-400">ID Profil:</span>
-              <span class="col-span-2 font-mono font-semibold">0192f3a4-7c1e-...-0b27</span>
+              <span id="selfEmployeeId" class="col-span-2 font-mono font-semibold">Memuat...</span>
 
               <span class="text-slate-400">No. Pegawai:</span>
-              <span class="col-span-2 font-semibold">SDM-2026-002</span>
+              <span id="selfNomorPegawai" class="col-span-2 font-semibold">Memuat...</span>
 
               <span class="text-slate-400">Nama:</span>
-              <span class="col-span-2 font-semibold">Rina Maharani</span>
+              <span id="selfNama" class="col-span-2 font-semibold">Memuat...</span>
 
               <span class="text-slate-400">Jabatan:</span>
-              <span class="col-span-2">Junior Programmer</span>
+              <span id="selfJabatan" class="col-span-2">Memuat...</span>
 
               <span class="text-slate-400">Status Kerja:</span>
-              <span class="col-span-2">Kontrak</span>
+              <span id="selfStatusKerja" class="col-span-2">Memuat...</span>
 
               <span class="text-slate-400">Kontak:</span>
-              <span class="col-span-2 font-mono" id="selfKontak">rina.maharani@example.com</span>
+              <span class="col-span-2 font-mono" id="selfKontak">Memuat...</span>
             </div>
           </div>
 
@@ -443,8 +443,10 @@
           </div>
         </div>
 
+        <div id="selfProfileError" class="hidden bg-rose-50 border border-rose-200 text-rose-700 text-xs p-3 rounded-lg"></div>
+
         <div class="flex justify-end">
-          <button onclick="showScreen('UI-K02-09')" class="bg-indigo-950 text-white text-xs px-5 py-2.5 rounded-lg font-semibold">
+          <button onclick="openSelfProfileForm()" class="bg-indigo-950 text-white text-xs px-5 py-2.5 rounded-lg font-semibold">
             Ubah Profil Saya
           </button>
         </div>
@@ -460,15 +462,15 @@
         <form onsubmit="handleSaveSelfProfil(event)" class="space-y-3 text-xs">
           <div>
             <label class="block font-semibold text-slate-700 mb-1">Email *</label>
-            <input type="email" id="selfEmailInput" value="rina.maharani@example.com" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5">
+            <input type="email" id="selfEmailInput" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5">
           </div>
           <div>
             <label class="block font-semibold text-slate-700 mb-1">Nomor Telepon *</label>
-            <input type="text" id="selfTeleponInput" value="0812 0000 0002" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5">
+            <input type="text" id="selfTeleponInput" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5">
           </div>
           <div class="flex justify-end gap-2 pt-3 border-t">
             <button type="button" onclick="showScreen('UI-K02-08')" class="bg-slate-200 text-slate-700 px-4 py-2 rounded-lg font-semibold">Batal</button>
-            <button type="submit" class="bg-indigo-950 text-white px-5 py-2 rounded-lg font-semibold">Simpan Perubahan</button>
+            <button id="selfProfileSubmitButton" type="submit" class="bg-indigo-950 text-white px-5 py-2 rounded-lg font-semibold">Simpan Perubahan</button>
           </div>
         </form>
       </div>
@@ -531,6 +533,7 @@
     let masterJabatan = [];
     let currentSDMList = [];
     let activeSDM = null;
+    let selfProfileEmployeeId = null;
     let detailRequestId = 0;
     let sdmFormMode = 'create';
     let jabatanEditId = null;
@@ -641,7 +644,10 @@
       // Sync Titles
       if (screenId === 'UI-K02-01') document.getElementById('topBarTitle').innerText = 'Master SDM';
       if (screenId === 'UI-K02-04') document.getElementById('topBarTitle').innerText = 'Master Jabatan';
-      if (screenId === 'UI-K02-08') document.getElementById('topBarTitle').innerText = 'Profil Saya';
+      if (screenId === 'UI-K02-08') {
+        document.getElementById('topBarTitle').innerText = 'Profil Saya';
+        loadProfilSaya();
+      }
       if (screenId === 'UI-K02-06') {
         document.getElementById('topBarTitle').innerText = 'Dokumen & Kelengkapan';
         loadDokumen();
@@ -954,6 +960,45 @@
         console.error('Gagal memuat daftar SDM:', error);
         setTableMessage(tbody, apiErrorMessage(error), 'text-center py-6 text-rose-600');
       }
+    }
+
+    async function loadProfilSaya() {
+      const errorBox = document.getElementById('selfProfileError');
+      errorBox.classList.add('hidden');
+      errorBox.textContent = '';
+
+      try {
+        const result = await apiGetJson('/api/v1/sdm/self');
+        if (!result.data || typeof result.data !== 'object' || Array.isArray(result.data)) {
+          throw new Error('Format respons profil sendiri tidak sesuai.');
+        }
+        if (!result.data.employeeId) {
+          throw new Error('Respons profil sendiri tidak memuat employeeId.');
+        }
+
+        const profile = result.data;
+        selfProfileEmployeeId = profile.employeeId;
+        document.getElementById('selfEmployeeId').textContent = profile.employeeId;
+        document.getElementById('selfNomorPegawai').textContent = profile.nomorPegawai || '—';
+        document.getElementById('selfNama').textContent = profile.namaLengkap || '—';
+        document.getElementById('selfJabatan').textContent = profile.jabatan || '—';
+        document.getElementById('selfStatusKerja').textContent = profile.statusKerja || '—';
+        document.getElementById('selfKontak').textContent =
+          [profile.email, profile.nomorTelepon].filter(Boolean).join(' | ') || 'Tidak tersedia';
+        document.getElementById('selfEmailInput').value = profile.email || '';
+        document.getElementById('selfTeleponInput').value = profile.nomorTelepon || '';
+        return true;
+      } catch (error) {
+        console.error('Gagal memuat profil sendiri:', error);
+        errorBox.textContent = apiErrorMessage(error);
+        errorBox.classList.remove('hidden');
+        return false;
+      }
+    }
+
+    async function openSelfProfileForm() {
+      const loaded = await loadProfilSaya();
+      if (loaded) showScreen('UI-K02-09');
     }
 
     function renderDetailProfil(profile) {
@@ -1571,11 +1616,31 @@
       }
     }
 
-    function handleSaveSelfProfil(e) {
+    async function handleSaveSelfProfil(e) {
       e.preventDefault();
-      document.getElementById('selfKontak').innerText = document.getElementById('selfEmailInput').value;
-      showToast('Profil Anda berhasil diperbarui');
-      showScreen('UI-K02-08');
+      const submitButton = document.getElementById('selfProfileSubmitButton');
+      const originalLabel = submitButton.textContent;
+      submitButton.disabled = true;
+      submitButton.textContent = 'Menyimpan...';
+
+      try {
+        const result = await apiPatchJson('/api/v1/sdm/self/kontak', {
+          email: document.getElementById('selfEmailInput').value.trim(),
+          nomorTelepon: document.getElementById('selfTeleponInput').value.trim(),
+        });
+        if (!result.data || result.data.employeeId !== selfProfileEmployeeId) {
+          throw new Error('Kontak mungkin tersimpan, tetapi respons server tidak sesuai. Muat ulang profil sebelum mencoba lagi.');
+        }
+
+        showToast(result.message || 'Profil Anda berhasil diperbarui');
+        showScreen('UI-K02-08');
+      } catch (error) {
+        console.error('Gagal memperbarui profil sendiri:', error);
+        showToast(apiErrorMessage(error), true);
+      } finally {
+        submitButton.disabled = false;
+        submitButton.textContent = originalLabel;
+      }
     }
 
     let toastTimer;

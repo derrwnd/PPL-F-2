@@ -39,9 +39,17 @@ export const getActor = (req: Request) => {
 // BR-03: hanya COO/ADMIN yang boleh melihat dan mengelola kontak semua pegawai
 const isCooOrAdmin = (req: Request) => ['COO', 'ADMIN'].includes(String(getActor(req).actorRole).toUpperCase());
 
+const resolvedOwnEmployeeId = Symbol('resolvedOwnEmployeeId');
+type RequestWithResolvedEmployeeId = Request & {
+  [resolvedOwnEmployeeId]?: string;
+};
+
 // JWT F-1 hanya membawa accountId, jadi employeeId pemilik akun ditanyakan ke F-1.
 // Mengembalikan null jika pemilik tidak dapat dipastikan; pemanggil wajib menolak akses.
 const getOwnEmployeeId = async (req: Request): Promise<string | null> => {
+  const resolved = (req as RequestWithResolvedEmployeeId)[resolvedOwnEmployeeId];
+  if (resolved) return resolved;
+
   try {
     const f1Url = process.env.F1_BASE_URL || 'http://127.0.0.1:4100';
     const f1Res = await fetch(`${f1Url}/identity/accounts/${getActor(req).actorId}`, {
@@ -149,6 +157,20 @@ export const getSdmById = async (req: Request, res: Response) => {
   } catch (error: any) {
     return res.status(500).json({ code: 500, message: error.message });
   }
+};
+
+export const getOwnSdm = async (req: Request, res: Response) => {
+  const employeeId = await getOwnEmployeeId(req);
+  if (!employeeId) {
+    return res.status(503).json({
+      code: 503,
+      message: 'Kepemilikan profil tidak dapat diverifikasi ke layanan identitas F-1. Coba lagi beberapa saat.',
+    });
+  }
+
+  req.params.employeeId = employeeId;
+  (req as RequestWithResolvedEmployeeId)[resolvedOwnEmployeeId] = employeeId;
+  return getSdmById(req, res);
 };
 
 // GET /api/v1/referensi/sdm/:employeeId (Dikonsumsi F-3, F-4, F-5, D-1, E-3)
@@ -736,4 +758,18 @@ export const updateKontakMandiri = async (req: Request, res: Response) => {
   } finally {
     client.release();
   }
+};
+
+export const updateOwnKontak = async (req: Request, res: Response) => {
+  const employeeId = await getOwnEmployeeId(req);
+  if (!employeeId) {
+    return res.status(503).json({
+      code: 503,
+      message: 'Kepemilikan profil tidak dapat diverifikasi ke layanan identitas F-1. Coba lagi beberapa saat.',
+    });
+  }
+
+  req.params.employeeId = employeeId;
+  (req as RequestWithResolvedEmployeeId)[resolvedOwnEmployeeId] = employeeId;
+  return updateKontakMandiri(req, res);
 };

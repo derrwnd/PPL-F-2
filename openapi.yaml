@@ -270,6 +270,31 @@ paths:
         '500':
           $ref: '#/components/responses/500AuditRollback'
 
+  /sdm/self:
+    get:
+      operationId: getOwnSdm
+      summary: Ambil Profil SDM Milik Akun
+      tags: [Profil SDM]
+      description: Menentukan employeeId pemilik dari accountId JWT melalui layanan identitas F-1.
+      responses:
+        '200':
+          description: Detail profil milik akun.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SDMProfile'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '503':
+          description: Pemilik profil tidak dapat diverifikasi ke F-1.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /sdm/{employeeId}:
     parameters:
       - $ref: '#/components/parameters/EmployeeId'
@@ -641,6 +666,49 @@ paths:
           $ref: '#/components/responses/409DuplicateCorrelation'
         '500':
           $ref: '#/components/responses/500AuditRollback'
+
+  /sdm/self/kontak:
+    patch:
+      operationId: updateOwnKontak
+      summary: Ubah Kontak Profil SDM Milik Akun
+      tags: [Profil SDM]
+      description: Menentukan employeeId pemilik dari accountId JWT melalui layanan identitas F-1.
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              anyOf:
+                - required: [email]
+                - required: [nomorTelepon]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 150
+                nomorTelepon:
+                  type: string
+                  maxLength: 30
+      responses:
+        '200':
+          description: Kontak profil sendiri berhasil diperbarui.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MutationResult'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '503':
+          description: Pemilik profil tidak dapat diverifikasi ke F-1.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /sdm/{employeeId}/kontak:
     parameters:
