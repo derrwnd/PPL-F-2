@@ -13,39 +13,49 @@
 <body class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col md:flex-row">
 
   <!-- SIDEBAR NAVIGATION (Khas ERP PT Anaheim Nimbus Universal) -->
-  <aside class="sidebar-bg text-white w-full md:w-64 flex-shrink-0 flex flex-col justify-between p-5 min-h-screen">
-    <div>
-      <div class="mb-8">
-        <h1 class="text-base font-bold tracking-tight text-white leading-tight">ERP PT Anaheim<br/>Nimbus Universal</h1>
-        <p class="text-[11px] text-slate-400 mt-1">Modul F-2: Master SDM</p>
+  <aside class="sidebar-bg text-white w-full md:w-64 flex-shrink-0 flex flex-col p-4 md:p-5 md:min-h-screen md:justify-between">
+    <div class="md:flex md:flex-1 md:flex-col">
+      <div class="mb-4 md:mb-8 flex items-center justify-between md:block">
+        <div>
+          <h1 class="text-base font-bold tracking-tight text-white leading-tight">ERP PT Anaheim<br/>Nimbus Universal</h1>
+          <p class="text-[11px] text-slate-400 mt-1">Modul F-2: Master SDM</p>
+        </div>
+        <button id="mobileMenuToggle" type="button" aria-controls="sidebarMenu" aria-expanded="false" aria-label="Buka navigasi"
+          onclick="toggleMobileMenu()" class="md:hidden rounded-lg border border-slate-600 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800">
+          <span id="mobileMenuIcon" aria-hidden="true">☰</span>
+        </button>
       </div>
 
-      <!-- Control Peran (Role Switcher) -->
-      <div class="mb-6 bg-slate-900/80 p-3 rounded-lg border border-slate-700/50">
-        <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Simulasi Peran:</label>
-        <select id="roleSelector" onchange="switchRole()" class="w-full bg-slate-800 text-xs text-amber-300 font-medium px-2.5 py-1.5 rounded border border-slate-600 focus:outline-none">
-          <option value="COO">Peran: COO / Admin</option>
-          <option value="KARYAWAN">Peran: Karyawan / Tenaga Ahli</option>
-        </select>
+      <div id="sidebarMenu" class="hidden md:flex md:flex-1 md:flex-col md:justify-between">
+        <div>
+          <!-- Control Peran (Role Switcher) -->
+          <div class="mb-6 bg-slate-900/80 p-3 rounded-lg border border-slate-700/50">
+            <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Simulasi Peran:</label>
+            <select id="roleSelector" onchange="switchRole()" class="w-full bg-slate-800 text-xs text-amber-300 font-medium px-2.5 py-1.5 rounded border border-slate-600 focus:outline-none">
+              <option value="COO">Peran: COO / Admin</option>
+              <option value="KARYAWAN">Peran: Karyawan / Tenaga Ahli</option>
+            </select>
+          </div>
+
+          <!-- Menu Navigasi Sesuai Peran -->
+          <nav id="navCOO" class="space-y-1.5 text-sm">
+            <button onclick="showScreen('UI-K02-01')" id="menuSDM" class="w-full text-left px-3.5 py-2.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition sidebar-active">Master SDM</button>
+            <button onclick="showScreen('UI-K02-04')" id="menuJabatan" class="w-full text-left px-3.5 py-2.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition">Master Jabatan</button>
+            <button onclick="showScreen('UI-AUDIT')" id="menuAudit" class="hidden w-full text-left px-3.5 py-2.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition">Jejak Audit</button>
+          </nav>
+
+          <nav id="navKaryawan" class="space-y-1.5 text-sm hidden">
+            <button onclick="showScreen('UI-K02-08')" id="menuProfilSaya" class="w-full text-left px-3.5 py-2.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition sidebar-active">Profil Saya</button>
+          </nav>
+        </div>
+
+        <!-- Header Config Token -->
+        <div class="pt-4 border-t border-slate-800 text-xs mt-6 md:mt-0">
+          <label for="tokenInput" class="block text-[10px] text-slate-400 mb-1">JWT Token (dari F-1):</label>
+          <input type="password" id="tokenInput" autocomplete="off" spellcheck="false" placeholder="Tempel token JWT F-1" class="w-full bg-slate-900 text-amber-300 text-[11px] px-2 py-1 rounded border border-slate-700 font-mono">
+          <p id="tokenStatus" class="text-[9px] text-slate-500 mt-1">Disimpan di browser ini.</p>
+        </div>
       </div>
-
-      <!-- Menu Navigasi Sesuai Peran -->
-      <nav id="navCOO" class="space-y-1.5 text-sm">
-        <button onclick="showScreen('UI-K02-01')" id="menuSDM" class="w-full text-left px-3.5 py-2.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition sidebar-active">Master SDM</button>
-        <button onclick="showScreen('UI-K02-04')" id="menuJabatan" class="w-full text-left px-3.5 py-2.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition">Master Jabatan</button>
-        <button onclick="showScreen('UI-AUDIT')" id="menuAudit" class="hidden w-full text-left px-3.5 py-2.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition">Jejak Audit</button>
-      </nav>
-
-      <nav id="navKaryawan" class="space-y-1.5 text-sm hidden">
-        <button onclick="showScreen('UI-K02-08')" id="menuProfilSaya" class="w-full text-left px-3.5 py-2.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition sidebar-active">Profil Saya</button>
-      </nav>
-    </div>
-
-    <!-- Header Config Token -->
-    <div class="pt-4 border-t border-slate-800 text-xs">
-      <label for="tokenInput" class="block text-[10px] text-slate-400 mb-1">JWT Token (dari F-1):</label>
-      <input type="password" id="tokenInput" autocomplete="off" spellcheck="false" placeholder="Tempel token JWT F-1" class="w-full bg-slate-900 text-amber-300 text-[11px] px-2 py-1 rounded border border-slate-700 font-mono">
-      <p id="tokenStatus" class="text-[9px] text-slate-500 mt-1">Disimpan di browser ini.</p>
     </div>
   </aside>
 
@@ -620,6 +630,24 @@
       return `ui-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
     }
 
+    function toggleMobileMenu() {
+      const menu = document.getElementById('sidebarMenu');
+      const toggle = document.getElementById('mobileMenuToggle');
+      const icon = document.getElementById('mobileMenuIcon');
+      const isOpening = menu.classList.contains('hidden');
+      menu.classList.toggle('hidden', !isOpening);
+      toggle.setAttribute('aria-expanded', String(isOpening));
+      toggle.setAttribute('aria-label', isOpening ? 'Tutup navigasi' : 'Buka navigasi');
+      icon.textContent = isOpening ? '×' : '☰';
+    }
+
+    function closeMobileMenu() {
+      document.getElementById('sidebarMenu').classList.add('hidden');
+      document.getElementById('mobileMenuToggle').setAttribute('aria-expanded', 'false');
+      document.getElementById('mobileMenuToggle').setAttribute('aria-label', 'Buka navigasi');
+      document.getElementById('mobileMenuIcon').textContent = '☰';
+    }
+
     // Navigation Handler
     function showScreen(screenId) {
       const screens = ['UI-K02-01', 'UI-K02-02', 'UI-K02-03', 'UI-K02-04', 'UI-K02-05', 'UI-K02-06', 'UI-K02-08', 'UI-K02-09', 'UI-AUDIT'];
@@ -645,6 +673,7 @@
         document.getElementById('topBarTitle').innerText = 'Jejak Audit';
         loadAuditLogs();
       }
+      closeMobileMenu();
     }
 
     function switchRole() {
