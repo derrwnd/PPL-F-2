@@ -32,6 +32,8 @@ tags:
     description: Data SDM ringkas untuk modul lain, tanpa data sensitif.
   - name: Jejak Audit
     description: Catatan audit read-only untuk COO/ADMIN.
+  - name: Dokumen SDM
+    description: Dokumen pegawai tersimpan di PostgreSQL dan hanya dapat diakses COO/ADMIN.
 
 paths:
   /jabatan:
@@ -276,10 +278,10 @@ paths:
       operationId: getSdmById
       summary: Ambil Detail Profil SDM
       tags: [Profil SDM]
-      description: Field `email` dan `nomorTelepon` hanya dikirim kepada COO/ADMIN dan pemilik profil (BR-03).
+      description: Field `email` dan `nomorTelepon` hanya dikirim kepada COO/ADMIN dan pemilik profil (BR-03). Riwayat status hanya disertakan untuk COO/ADMIN.
       responses:
         '200':
-          description: Detail profil SDM beserta riwayat status kerja.
+          description: Detail profil SDM; riwayat status hanya disertakan untuk COO/ADMIN.
           content:
             application/json:
               schema:
@@ -413,6 +415,178 @@ paths:
           $ref: '#/components/responses/409DuplicateCorrelation'
         '500':
           $ref: '#/components/responses/500AuditRollback'
+
+  /sdm/{employeeId}/dokumen:
+    parameters:
+      - $ref: '#/components/parameters/EmployeeId'
+
+    get:
+      operationId: listDokumenSdm
+      summary: Lihat Daftar dan Kelengkapan Dokumen SDM
+      tags: [Dokumen SDM]
+      description: Hanya COO/ADMIN. Menampilkan metadata dokumen dan jumlah kelengkapan dari lima jenis.
+      responses:
+        '200':
+          description: Daftar metadata dokumen dan status kelengkapan.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DokumenSdm'
+                  kelengkapan:
+                    $ref: '#/components/schemas/KelengkapanDokumen'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+
+  /sdm/{employeeId}/dokumen/{jenisDokumen}:
+    parameters:
+      - $ref: '#/components/parameters/EmployeeId'
+      - name: jenisDokumen
+        in: path
+        required: true
+        schema:
+          type: string
+          enum: [KTP, NPWP, KARTU_KELUARGA, IJAZAH, TRANSKRIP]
+
+    get:
+      operationId: getDokumenSdm
+      summary: Unduh Dokumen SDM
+      tags: [Dokumen SDM]
+      description: Hanya COO/ADMIN. File dikirim sebagai konten biner.
+      responses:
+        '200':
+          description: File dokumen.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+
+    post:
+      operationId: uploadDokumenSdm
+      summary: Unggah Dokumen SDM
+      tags: [Dokumen SDM]
+      description: |
+        Hanya COO/ADMIN. Unggah file mentah (bukan multipart) dengan Content-Type yang sesuai.
+        Hanya PDF/JPG/PNG hingga 2 MB. Jenis yang sudah ada menghasilkan 409; gunakan PUT untuk mengganti.
+      parameters:
+        - name: X-File-Name
+          in: header
+          required: false
+          schema:
+            type: string
+            maxLength: 255
+      requestBody:
+        required: true
+        content:
+          application/pdf:
+            schema:
+              type: string
+              format: binary
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/png:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '201':
+          description: Dokumen berhasil disimpan.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/DokumenSdm'
+                  kelengkapan:
+                    $ref: '#/components/schemas/KelengkapanDokumen'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '409':
+          description: Dokumen jenis ini telah diunggah.
+        '413':
+          description: Ukuran file melebihi 2 MB.
+
+    put:
+      operationId: replaceDokumenSdm
+      summary: Ganti Dokumen SDM
+      tags: [Dokumen SDM]
+      description: Hanya COO/ADMIN. Validasi dilakukan sebelum penyimpanan sehingga file lama tetap aman jika file pengganti ditolak.
+      parameters:
+        - name: X-File-Name
+          in: header
+          required: false
+          schema:
+            type: string
+            maxLength: 255
+      requestBody:
+        required: true
+        content:
+          application/pdf:
+            schema:
+              type: string
+              format: binary
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/png:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '200':
+          description: Dokumen berhasil diganti.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/DokumenSdm'
+                  kelengkapan:
+                    $ref: '#/components/schemas/KelengkapanDokumen'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '413':
+          description: Ukuran file melebihi 2 MB.
 
   /sdm/{employeeId}/status:
     parameters:
@@ -777,6 +951,48 @@ components:
         updatedAt:
           type: string
           format: date-time
+
+    DokumenSdm:
+      type: object
+      properties:
+        dokumenId:
+          type: string
+          format: uuid
+        jenisDokumen:
+          type: string
+          enum: [KTP, NPWP, KARTU_KELUARGA, IJAZAH, TRANSKRIP]
+        label:
+          type: string
+          example: Kartu Keluarga
+        namaFile:
+          type: string
+        mimeType:
+          type: string
+          enum: [application/pdf, image/jpeg, image/png]
+        ukuranByte:
+          type: integer
+          maximum: 2097152
+        diunggahOleh:
+          type: string
+          format: uuid
+        diunggahPada:
+          type: string
+          format: date-time
+
+    KelengkapanDokumen:
+      type: object
+      properties:
+        jumlah:
+          type: integer
+          minimum: 0
+          maximum: 5
+          example: 3
+        total:
+          type: integer
+          example: 5
+        status:
+          type: string
+          example: 3 dari 5
 
     RiwayatStatus:
       type: object

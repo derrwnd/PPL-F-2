@@ -126,22 +126,25 @@ export const getSdmById = async (req: Request, res: Response) => {
       return res.status(404).json({ code: 404, message: 'Profil SDM tidak ditemukan.' });
     }
 
-    const riwayat = await pool.query(
-      `SELECT riwayat_id AS "riwayatId", status_lama AS "statusLama", status_baru AS "statusBaru",
-              tanggal_efektif AS "tanggalEfektif", alasan_perubahan AS "alasanPerubahan",
-              dilakukan_oleh AS "dilakukanOleh", created_at AS "createdAt"
-       FROM riwayat_status WHERE employee_id = $1 ORDER BY created_at DESC`,
-      [employeeId],
-    );
-
     // Kontak hanya untuk COO/ADMIN dan pemilik profil
     const bolehLihatKontak = isCooOrAdmin(req) || (await getOwnEmployeeId(req)) === result.rows[0].employeeId;
+    const data: Record<string, unknown> = bolehLihatKontak
+      ? result.rows[0]
+      : tanpaKontak(result.rows[0]);
+
+    if (isCooOrAdmin(req)) {
+      const riwayat = await pool.query(
+        `SELECT riwayat_id AS "riwayatId", status_lama AS "statusLama", status_baru AS "statusBaru",
+                tanggal_efektif AS "tanggalEfektif", alasan_perubahan AS "alasanPerubahan",
+                dilakukan_oleh AS "dilakukanOleh", created_at AS "createdAt"
+         FROM riwayat_status WHERE employee_id = $1 ORDER BY created_at DESC`,
+        [employeeId],
+      );
+      data.riwayatStatus = riwayat.rows;
+    }
 
     return res.status(200).json({
-      data: {
-        ...(bolehLihatKontak ? result.rows[0] : tanpaKontak(result.rows[0])),
-        riwayatStatus: riwayat.rows,
-      },
+      data,
     });
   } catch (error: any) {
     return res.status(500).json({ code: 500, message: error.message });

@@ -24,6 +24,24 @@ CREATE TABLE IF NOT EXISTS profil_sdm (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- 2a. Dokumen SDM disimpan sebagai BLOB agar tidak hilang saat server restart
+CREATE TABLE IF NOT EXISTS dokumen_sdm (
+    dokumen_id UUID PRIMARY KEY,
+    employee_id UUID NOT NULL REFERENCES profil_sdm(employee_id) ON DELETE CASCADE,
+    jenis_dokumen VARCHAR(30) NOT NULL CHECK (
+        jenis_dokumen IN ('KTP', 'NPWP', 'KARTU_KELUARGA', 'IJAZAH', 'TRANSKRIP')
+    ),
+    nama_file TEXT NOT NULL,
+    mime_type VARCHAR(30) NOT NULL CHECK (
+        mime_type IN ('application/pdf', 'image/jpeg', 'image/png')
+    ),
+    ukuran_byte INTEGER NOT NULL CHECK (ukuran_byte > 0 AND ukuran_byte <= 2097152),
+    isi_file BYTEA NOT NULL,
+    diunggah_oleh UUID NOT NULL,
+    diunggah_pada TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (employee_id, jenis_dokumen)
+);
+
 -- 3. Tabel Riwayat Perubahan Status Kerja
 CREATE TABLE IF NOT EXISTS riwayat_status (
     riwayat_id UUID PRIMARY KEY,

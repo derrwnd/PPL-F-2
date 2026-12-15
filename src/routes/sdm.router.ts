@@ -12,6 +12,13 @@ import {
 } from '../controllers/sdm.controller';
 import { createJabatan, updateJabatan } from '../controllers/jabatan.controller';
 import { getAuditLogs } from '../controllers/audit.controller';
+import {
+  getDokumen,
+  getDokumenFile,
+  parseDokumenUpload,
+  replaceDokumen,
+  uploadDokumen,
+} from '../controllers/dokumen.controller';
 import { authenticateToken, requireCOOOrAdmin } from '../middlewares/auth.middleware';
 import { validateUuid } from '../middlewares/uuid.middleware';
 
@@ -29,6 +36,10 @@ router.patch('/sdm/:employeeId', authenticateToken, requireCOOOrAdmin, cekEmploy
 router.patch('/sdm/:employeeId/status', authenticateToken, requireCOOOrAdmin, cekEmployeeId, updateStatusKerja);
 router.patch('/sdm/:employeeId/kontak', authenticateToken, cekEmployeeId, updateKontakMandiri);
 router.delete('/sdm/:employeeId', authenticateToken, requireCOOOrAdmin, cekEmployeeId, archiveSdm);
+router.get('/sdm/:employeeId/dokumen', authenticateToken, requireCOOOrAdmin, cekEmployeeId, getDokumen);
+router.get('/sdm/:employeeId/dokumen/:jenisDokumen', authenticateToken, requireCOOOrAdmin, cekEmployeeId, getDokumenFile);
+router.post('/sdm/:employeeId/dokumen/:jenisDokumen', authenticateToken, requireCOOOrAdmin, cekEmployeeId, parseDokumenUpload, uploadDokumen);
+router.put('/sdm/:employeeId/dokumen/:jenisDokumen', authenticateToken, requireCOOOrAdmin, cekEmployeeId, parseDokumenUpload, replaceDokumen);
 
 // Jejak Audit (Read-only & khusus COO/ADMIN)
 router.get('/audit-logs', authenticateToken, requireCOOOrAdmin, validateUuid('query', 'objectId'), getAuditLogs);
