@@ -16,6 +16,11 @@ app.use(cors({ exposedHeaders: ['x-correlation-id'] }));
 app.use(express.json());
 app.use(express.static(path.join(__dirname, '../public')));
 app.use(express.urlencoded({ extended: true }));
+// Permintaan tanpa body diperlakukan sebagai body kosong agar validasi field wajib membalas 400
+app.use((req, _res, next) => {
+  req.body ??= {};
+  next();
+});
 
 // 3. Health Check / Root Endpoint
 app.get('/', (req, res) => {
@@ -32,6 +37,11 @@ app.use((req, res) => {
 
 // 6. Global Error Handler (500 Internal Server Error)
 app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  // Kesalahan dari permintaan klien (JSON rusak, alamat rusak, body terlalu besar) bukan kesalahan server
+  if (err?.status >= 400 && err.status < 500) {
+    const message = err.type === 'entity.parse.failed' ? 'Format JSON pada body tidak valid.' : 'Permintaan tidak valid.';
+    return res.status(err.status).json({ code: err.status, message });
+  }
   console.error('Unhandled Error:', err);
   res.status(500).json({ code: 500, message: 'Terjadi kesalahan internal pada server.' });
 });

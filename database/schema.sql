@@ -77,12 +77,25 @@ ON CONFLICT DO NOTHING;
 -- Seed 6 Jabatan Tambahan untuk peran akun F-1 (CEO, COO, CTO, CFO, AM, TL)
 INSERT INTO jabatan (jabatan_id, nama_jabatan) VALUES
     ('01929b4a-83a1-7d55-8b12-9f7c2e4a6b1d', 'Chief Executive Officer'),
-    ('01929b4a-83a1-7d55-8b12-9f7c2e4a6b1e', 'Chief Operating Officer'),
-    ('01929b4a-83a1-7d55-8b12-9f7c2e4a6b1f', 'Chief Technology Officer'),
+    ('01929b4a-83a1-7d55-8b12-9f7c2e4a6b1e', 'Chief Operational Officer'),
+    ('01929b4a-83a1-7d55-8b12-9f7c2e4a6b1f', 'Chief Technical Officer'),
     ('01929b4a-83a1-7d55-8b12-9f7c2e4a6b20', 'Chief Finance Officer'),
     ('01929b4a-83a1-7d55-8b12-9f7c2e4a6b21', 'Account Manager'),
     ('01929b4a-83a1-7d55-8b12-9f7c2e4a6b22', 'Technical Lead')
 ON CONFLICT DO NOTHING;
+
+-- Seed 5 Jabatan dari jawaban mitra (Q-06) yang belum ada di atas
+INSERT INTO jabatan (jabatan_id, nama_jabatan) VALUES
+    ('01929b4a-83a1-7d55-8b12-9f7c2e4a6b23', 'Komisaris Utama'),
+    ('01929b4a-83a1-7d55-8b12-9f7c2e4a6b24', 'Komisaris'),
+    ('01929b4a-83a1-7d55-8b12-9f7c2e4a6b25', 'Pajak'),
+    ('01929b4a-83a1-7d55-8b12-9f7c2e4a6b26', 'Karyalaksana'),
+    ('01929b4a-83a1-7d55-8b12-9f7c2e4a6b27', 'Middle Programmer')
+ON CONFLICT DO NOTHING;
+
+-- Database lama: samakan nama COO dan CTO dengan jawaban mitra
+UPDATE jabatan SET nama_jabatan = 'Chief Operational Officer' WHERE nama_jabatan = 'Chief Operating Officer';
+UPDATE jabatan SET nama_jabatan = 'Chief Technical Officer' WHERE nama_jabatan = 'Chief Technology Officer';
 
 -- Seed 5 Profil SDM Awal
 INSERT INTO profil_sdm (
@@ -134,7 +147,7 @@ INSERT INTO profil_sdm (
     '01929b4a-5f10-7a22-9d44-3c8f1b2e7a90',
     'SDM-2026-102',
     'Yuril Salsabila',
-    (SELECT jabatan_id FROM jabatan WHERE nama_jabatan = 'Chief Operating Officer'),
+    (SELECT jabatan_id FROM jabatan WHERE nama_jabatan = 'Chief Operational Officer'),
     'Karyawan',
     'yuril.salsabila@anaheimnimbus.co.id',
     '081200000102',
@@ -242,7 +255,7 @@ INSERT INTO profil_sdm (
     '01929b4a-5f10-7a22-9d44-3c8f1b2e7a9a',
     'SDM-2026-111',
     'CTO Uji',
-    (SELECT jabatan_id FROM jabatan WHERE nama_jabatan = 'Chief Technology Officer'),
+    (SELECT jabatan_id FROM jabatan WHERE nama_jabatan = 'Chief Technical Officer'),
     'Karyawan',
     'cto.uji@anaheimnimbus.co.id',
     '081200000111',

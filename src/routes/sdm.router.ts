@@ -5,10 +5,12 @@ import {
   getSdmById,
   getReferensiSdm,
   createSdm,
+  updateProfilSdm,
   updateStatusKerja,
   updateKontakMandiri,
   archiveSdm,
 } from '../controllers/sdm.controller';
+import { createJabatan, updateJabatan } from '../controllers/jabatan.controller';
 import { getAuditLogs } from '../controllers/audit.controller';
 import { authenticateToken, requireCOOOrAdmin } from '../middlewares/auth.middleware';
 import { validateUuid } from '../middlewares/uuid.middleware';
@@ -17,10 +19,13 @@ const router = Router();
 const cekEmployeeId = validateUuid('params', 'employeeId');
 
 router.get('/jabatan', authenticateToken, getAllJabatan);
+router.post('/jabatan', authenticateToken, requireCOOOrAdmin, createJabatan);
+router.patch('/jabatan/:jabatanId', authenticateToken, requireCOOOrAdmin, validateUuid('params', 'jabatanId'), updateJabatan);
 router.get('/referensi/sdm/:employeeId', authenticateToken, cekEmployeeId, getReferensiSdm);
 router.get('/sdm', authenticateToken, getAllSdm);
 router.get('/sdm/:employeeId', authenticateToken, cekEmployeeId, getSdmById);
 router.post('/sdm', authenticateToken, requireCOOOrAdmin, validateUuid('body', 'jabatanId'), createSdm);
+router.patch('/sdm/:employeeId', authenticateToken, requireCOOOrAdmin, cekEmployeeId, validateUuid('body', 'jabatanId'), updateProfilSdm);
 router.patch('/sdm/:employeeId/status', authenticateToken, requireCOOOrAdmin, cekEmployeeId, updateStatusKerja);
 router.patch('/sdm/:employeeId/kontak', authenticateToken, cekEmployeeId, updateKontakMandiri);
 router.delete('/sdm/:employeeId', authenticateToken, requireCOOOrAdmin, cekEmployeeId, archiveSdm);

@@ -8,7 +8,10 @@ export interface AuditPayload {
     | 'TAMBAH_PROFIL_SDM'
     | 'UBAH_STATUS_KERJA'
     | 'ARSIP_PROFIL_SDM'
-    | 'UBAH_KONTAK_MANDIRI';
+    | 'UBAH_KONTAK_MANDIRI'
+    | 'UBAH_PROFIL_SDM'
+    | 'TAMBAH_JABATAN'
+    | 'UBAH_JABATAN';
   entitas: string;
   objectId: string;
   sebelum: Record<string, any> | null;

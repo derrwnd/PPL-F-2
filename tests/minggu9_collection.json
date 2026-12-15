@@ -884,7 +884,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nomorPegawai\": \"{{nomorRollback}}\",\n  \"namaLengkap\": \"Uji Rollback\",\n  \"jabatanId\": \"{{jabatanId}}\",\n  \"statusKerja\": \"Magang\"\n}",
+              "raw": "{\n  \"nomorPegawai\": \"{{nomorRollback}}\",\n  \"namaLengkap\": \"Uji Rollback\",\n  \"jabatanId\": \"{{jabatanId}}\",\n  \"statusKerja\": \"Kontrak\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

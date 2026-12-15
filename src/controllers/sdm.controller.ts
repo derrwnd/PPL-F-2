@@ -3,11 +3,32 @@ import { uuidv7 } from 'uuidv7';
 import { pool } from '../config/db';
 import { writeAuditLog } from '../services/audit.service';
 
-const ALLOWED_STATUS = ['Karyawan', 'Kontrak', 'Tenaga Ahli', 'Magang', 'Mitra'];
+// Enam status kerja sesuai jawaban mitra (Q-06)
+const ALLOWED_STATUS = ['Komisaris', 'Direksi', 'Karyawan', 'Kontrak', 'Mitra', 'Tenaga Ahli'];
+const MAX_NAMA_LENGKAP = 150; // profil_sdm.nama_lengkap VARCHAR(150)
+const MAX_EMAIL = 150; // profil_sdm.email VARCHAR(150)
+const MAX_TELEPON = 30; // profil_sdm.nomor_telepon VARCHAR(30)
 const NOMOR_PEGAWAI_REGEX = /^SDM-2026-(00[1-9]|0[1-9][0-9]|[1-9][0-9]{2})$/;
 
+// Tanggal harus YYYY-MM-DD dan benar-benar ada di kalender (2026-02-31 ditolak)
+const isTanggalValid = (nilai: unknown) => {
+  if (typeof nilai !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(nilai) || nilai.startsWith('0000')) return false;
+  const tanggal = new Date(`${nilai}T00:00:00Z`);
+  return !Number.isNaN(tanggal.getTime()) && tanggal.toISOString().slice(0, 10) === nilai;
+};
+
+// Mengembalikan pesan kesalahan, atau null jika email dan nomorTelepon dapat disimpan
+const cekKontak = (email: unknown, nomorTelepon: unknown): string | null => {
+  for (const [nama, nilai, maks] of [['email', email, MAX_EMAIL], ['nomorTelepon', nomorTelepon, MAX_TELEPON]] as const) {
+    if (nilai === undefined || nilai === null) continue;
+    if (typeof nilai !== 'string' && typeof nilai !== 'number') return `${nama} harus berupa teks.`;
+    if (String(nilai).trim().length > maks) return `${nama} maksimal ${maks} karakter.`;
+  }
+  return null;
+};
+
 // Helper kompatibel dengan token JWT F-1 (accountId, roleCode) maupun middleware lama
-const getActor = (req: Request) => {
+export const getActor = (req: Request) => {
   const user = (req as any).user || {};
   return {
     actorId: user.accountId || user.id || '01929b4a-71f0-7c10-9a3d-5e2b8f1c4d60',
@@ -166,6 +187,19 @@ export const createSdm = async (req: Request, res: Response) => {
     });
   }
 
+  if (typeof namaLengkap !== 'string' || namaLengkap.trim() === '') {
+    return res.status(400).json({ code: 400, message: 'namaLengkap tidak boleh kosong.' });
+  }
+
+  if (namaLengkap.trim().length > MAX_NAMA_LENGKAP) {
+    return res.status(400).json({ code: 400, message: `namaLengkap maksimal ${MAX_NAMA_LENGKAP} karakter.` });
+  }
+
+  const galatKontak = cekKontak(email, nomorTelepon);
+  if (galatKontak) {
+    return res.status(400).json({ code: 400, message: galatKontak });
+  }
+
   // Normalisasi kapital dan validasi batas SDM-2026-001 s.d. SDM-2026-999
   const normalizedNomor = String(nomorPegawai).trim().toUpperCase();
   if (!NOMOR_PEGAWAI_REGEX.test(normalizedNomor)) {
@@ -259,6 +293,134 @@ export const createSdm = async (req: Request, res: Response) => {
   }
 };
 
+// PATCH /api/v1/sdm/:employeeId (FTR-K02-05: Ubah Nama, Jabatan, dan Nomor Pegawai)
+export const updateProfilSdm = async (req: Request, res: Response) => {
+  const employeeId = String(req.params.employeeId);
+  const body = req.body ?? {};
+
+  // Status dan kontak punya endpoint sendiri agar riwayat status dan aturan BR-03 tidak terlewati
+  if (body.statusKerja !== undefined || body.email !== undefined || body.nomorTelepon !== undefined) {
+    return res.status(400).json({
+      code: 400,
+      message: 'Gunakan /sdm/{employeeId}/status untuk status kerja dan /sdm/{employeeId}/kontak untuk email atau nomorTelepon.',
+    });
+  }
+
+  const dikirim = ['nomorPegawai', 'namaLengkap', 'jabatanId'].filter((nama) => body[nama] !== undefined);
+  if (dikirim.length === 0) {
+    return res.status(400).json({ code: 400, message: 'Minimal salah satu dari nomorPegawai, namaLengkap, atau jabatanId wajib diisi.' });
+  }
+
+  const kosong = dikirim.find((nama) => typeof body[nama] !== 'string' || body[nama].trim() === '');
+  if (kosong) {
+    return res.status(400).json({ code: 400, message: `${kosong} tidak boleh kosong.` });
+  }
+
+  if (body.namaLengkap?.trim().length > MAX_NAMA_LENGKAP) {
+    return res.status(400).json({ code: 400, message: `namaLengkap maksimal ${MAX_NAMA_LENGKAP} karakter.` });
+  }
+
+  const normalizedNomor = body.nomorPegawai?.trim().toUpperCase();
+  if (normalizedNomor !== undefined && !NOMOR_PEGAWAI_REGEX.test(normalizedNomor)) {
+    return res.status(400).json({
+      code: 400,
+      message: 'Format atau rentang nomorPegawai tidak valid. Gunakan format SDM-2026-001 hingga SDM-2026-999.',
+    });
+  }
+
+  const { actorId, actorRole } = getActor(req);
+  const correlationId = (req.headers['x-correlation-id'] as string) || uuidv7();
+  const simulateFail = req.headers['x-simulate-audit-fail'] === 'true';
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const currentRes = await client.query('SELECT * FROM profil_sdm WHERE employee_id = $1 FOR UPDATE', [employeeId]);
+
+    if (currentRes.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ code: 404, message: 'Profil SDM tidak ditemukan.' });
+    }
+
+    const beforeData = currentRes.rows[0];
+
+    if (beforeData.is_arsip) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ code: 400, message: 'Profil SDM sudah diarsipkan sehingga tidak dapat diubah.' });
+    }
+
+    const nilaiBaru: Record<string, string> = {
+      nomor_pegawai: normalizedNomor ?? beforeData.nomor_pegawai,
+      nama_lengkap: body.namaLengkap?.trim() ?? beforeData.nama_lengkap,
+      jabatan_id: body.jabatanId?.toLowerCase() ?? beforeData.jabatan_id,
+    };
+    const berubah = Object.keys(nilaiBaru).filter((kolom) => nilaiBaru[kolom] !== beforeData[kolom]);
+
+    if (berubah.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ code: 400, message: 'Tidak ada data profil yang berubah.' });
+    }
+
+    const updateRes = await client.query(
+      `UPDATE profil_sdm SET nomor_pegawai = $1, nama_lengkap = $2, jabatan_id = $3, updated_at = NOW()
+       WHERE employee_id = $4 RETURNING *`,
+      [nilaiBaru.nomor_pegawai, nilaiBaru.nama_lengkap, nilaiBaru.jabatan_id, employeeId],
+    );
+    const afterData = updateRes.rows[0];
+
+    // Audit hanya memuat kolom yang benar-benar berubah
+    const ambilBerubah = (data: Record<string, any>) => Object.fromEntries(berubah.map((kolom) => [kolom, data[kolom]]));
+
+    const auditRecord = await writeAuditLog(client, {
+      actorId,
+      actorRole,
+      aksi: 'UBAH_PROFIL_SDM',
+      entitas: 'profil_sdm',
+      objectId: employeeId,
+      sebelum: ambilBerubah(beforeData),
+      sesudah: ambilBerubah(afterData),
+      hasil: 'BERHASIL',
+      alasan: 'Perubahan data profil SDM',
+      correlationId,
+      simulateFail,
+    });
+
+    await client.query('COMMIT');
+
+    return res.status(200).json({
+      message: 'Profil SDM berhasil diperbarui.',
+      data: {
+        employeeId: afterData.employee_id,
+        nomorPegawai: afterData.nomor_pegawai,
+        namaLengkap: afterData.nama_lengkap,
+        jabatanId: afterData.jabatan_id,
+        statusKerja: afterData.status_kerja,
+        isArsip: afterData.is_arsip,
+      },
+      audit: {
+        eventId: auditRecord.event_id,
+        correlationId: auditRecord.correlation_id,
+      },
+    });
+  } catch (error: any) {
+    await client.query('ROLLBACK');
+    if (error.code === '23505') {
+      return res.status(409).json({ code: 409, message: `Nomor pegawai ${normalizedNomor} sudah digunakan.` });
+    }
+    if (error.code === '23503') {
+      return res.status(400).json({ code: 400, message: 'jabatanId tidak ditemukan pada master jabatan.' });
+    }
+    return res.status(500).json({
+      code: 500,
+      message: 'Gagal memperbarui profil SDM (transaksi dibatalkan).',
+      detail: error.message,
+    });
+  } finally {
+    client.release();
+  }
+};
+
 // PATCH /api/v1/sdm/:employeeId/status (BR-02: Transisi Status Kerja & Mandatori Alasan + Audit)
 export const updateStatusKerja = async (req: Request, res: Response) => {
   const employeeId = String(req.params.employeeId);
@@ -269,6 +431,14 @@ export const updateStatusKerja = async (req: Request, res: Response) => {
       code: 400,
       message: 'statusBaru, tanggalEfektif, dan alasanPerubahan wajib diisi.',
     });
+  }
+
+  if (typeof alasanPerubahan !== 'string') {
+    return res.status(400).json({ code: 400, message: 'alasanPerubahan harus berupa teks.' });
+  }
+
+  if (!isTanggalValid(tanggalEfektif)) {
+    return res.status(400).json({ code: 400, message: 'tanggalEfektif tidak valid. Gunakan format YYYY-MM-DD.' });
   }
 
   if (!ALLOWED_STATUS.includes(statusBaru)) {
@@ -468,6 +638,11 @@ export const updateKontakMandiri = async (req: Request, res: Response) => {
       code: 400,
       message: 'Minimal salah satu dari email atau nomorTelepon wajib diisi.',
     });
+  }
+
+  const galatKontak = cekKontak(email, nomorTelepon);
+  if (galatKontak) {
+    return res.status(400).json({ code: 400, message: galatKontak });
   }
 
   // Selain COO/ADMIN hanya boleh mengubah profil sendiri. Jika pemilik tidak dapat dipastikan, tolak.
