@@ -174,7 +174,7 @@
       <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
         <div class="flex justify-between items-center mb-4">
           <h4 class="text-sm font-bold text-slate-900">Riwayat Status Kerja</h4>
-          <button onclick="showScreen('UI-K02-05')" class="bg-indigo-950 hover:bg-slate-900 text-white text-xs px-3.5 py-2 rounded-lg font-semibold">
+          <button onclick="openUbahStatus()" class="bg-indigo-950 hover:bg-slate-900 text-white text-xs px-3.5 py-2 rounded-lg font-semibold">
             Ubah Status
           </button>
         </div>
@@ -210,7 +210,7 @@
         <div class="flex justify-between items-center border-b border-slate-100 pb-4 mb-6">
           <div>
             <h3 class="text-2xl font-bold text-slate-900" id="formTitle">Tambah Profil</h3>
-            <p class="text-xs text-slate-500 mt-0.5">Isi data SDM atau tenaga ahli baru.</p>
+            <p class="text-xs text-slate-500 mt-0.5" id="formDescription">Isi data SDM atau tenaga ahli baru.</p>
           </div>
           <span class="bg-slate-100 text-slate-600 text-xs font-semibold px-3 py-1 rounded-full" id="formModeBadge">Mode tambah</span>
         </div>
@@ -248,6 +248,7 @@
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Jabatan *</label>
               <select id="formJabatan" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                <option value="" selected disabled>Pilih jabatan</option>
               </select>
             </div>
             <div>
@@ -319,7 +320,7 @@
           <div class="text-slate-500">Status saat ini: <span class="font-bold text-indigo-700" id="statusSDMSaatIni">Karyawan</span></div>
         </div>
 
-        <form onsubmit="handleSaveStatus(event)" class="space-y-4 text-xs">
+        <form id="statusForm" onsubmit="handleSaveStatus(event)" class="space-y-4 text-xs">
           <div>
             <label class="block font-semibold text-slate-700 mb-1">Status Baru *</label>
             <select id="statusBaruSelect" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5">
@@ -340,7 +341,7 @@
           </div>
           <div class="flex justify-end gap-2 pt-2">
             <button type="button" onclick="showScreen('UI-K02-02')" class="bg-slate-200 text-slate-700 px-4 py-2 rounded-lg font-semibold">Batal</button>
-            <button type="submit" class="bg-indigo-950 text-white px-5 py-2 rounded-lg font-semibold">Simpan Perubahan</button>
+            <button id="statusSubmitButton" type="submit" class="bg-indigo-950 text-white px-5 py-2 rounded-lg font-semibold">Simpan Perubahan</button>
           </div>
         </form>
       </div>
@@ -546,7 +547,7 @@
         </p>
         <div class="flex justify-end gap-2 pt-2">
           <button onclick="toggleModal('UI-K02-07', false)" class="bg-slate-200 text-slate-700 text-xs px-4 py-2 rounded-lg font-semibold">Batal</button>
-          <button onclick="confirmHapusProfil()" class="bg-rose-600 hover:bg-rose-700 text-white text-xs px-4 py-2 rounded-lg font-semibold">Ya, Hapus</button>
+          <button id="confirmArchiveButton" onclick="confirmHapusProfil()" class="bg-rose-600 hover:bg-rose-700 text-white text-xs px-4 py-2 rounded-lg font-semibold">Ya, Hapus</button>
         </div>
       </div>
     </div>
@@ -560,6 +561,7 @@
     let currentSDMList = [];
     let activeSDM = null;
     let detailRequestId = 0;
+    let sdmFormMode = 'create';
 
     // Token JWT F-1 disimpan di localStorage browser ini.
     const TOKEN_STORAGE_KEY = 'f2.jwtToken';
@@ -674,7 +676,7 @@
       return fetch(url, { ...options, headers });
     }
 
-    async function apiGetJson(url) {
+    async function apiRequestJson(url, options = {}) {
       if (location.protocol === 'file:') {
         throw new Error('Buka halaman melalui http://localhost:8080 agar bisa memanggil API.');
       }
@@ -682,13 +684,14 @@
         throw new Error('Tempel token JWT dari F-1 di sidebar terlebih dahulu.');
       }
 
-      const response = await apiFetch(url);
+      const response = await apiFetch(url, options);
       let result = null;
       try { result = await response.json(); } catch { /* respons bukan JSON */ }
 
       if (!response.ok) {
         const error = new Error((result && result.message) || `Permintaan gagal (${response.status}).`);
         error.status = response.status;
+        error.detail = result && result.detail;
         throw error;
       }
       if (!result || typeof result !== 'object') {
@@ -697,10 +700,38 @@
       return result;
     }
 
+    function apiGetJson(url) {
+      return apiRequestJson(url);
+    }
+
+    async function apiPostJson(url, payload) {
+      return apiRequestJson(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+    }
+
+    function apiPatchJson(url, payload) {
+      return apiRequestJson(url, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+    }
+
+    function apiDeleteJson(url, payload) {
+      return apiRequestJson(url, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+    }
+
     function apiErrorMessage(error) {
       if (error.status === 401) return 'Token tidak valid atau kedaluwarsa. Login ulang ke F-1 lalu tempel token baru.';
       if (error.status === 403) return 'Akses ditolak oleh server untuk peran pada token ini.';
-      if (error.status) return `${error.message} (${error.status})`;
+      if (error.status) return `${error.message}${error.detail ? ` — ${error.detail}` : ''} (${error.status})`;
       return `Gagal menghubungi server F-2: ${error.message}`;
     }
 
@@ -997,6 +1028,12 @@
     function renderJabatanOptions() {
       const select = document.getElementById('formJabatan');
       select.replaceChildren();
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = 'Pilih jabatan';
+      placeholder.disabled = true;
+      placeholder.selected = true;
+      select.appendChild(placeholder);
       masterJabatan.forEach((jabatan) => {
         const option = document.createElement('option');
         option.value = jabatan.jabatanId;
@@ -1037,34 +1074,91 @@
       }
     }
 
-    function openTambahProfil() {
+    async function openTambahProfil() {
+      if (masterJabatan.length === 0) await loadMasterJabatan();
+      if (masterJabatan.length === 0) {
+        showToast('Daftar jabatan belum tersedia. Pastikan token dan server F-2 aktif, lalu coba lagi.', true);
+        return;
+      }
+
+      sdmFormMode = 'create';
       renderJabatanOptions();
       document.getElementById('formTitle').innerText = 'Tambah Profil';
+      document.getElementById('formDescription').innerText = 'Isi data SDM atau tenaga ahli baru.';
       document.getElementById('formModeBadge').innerText = 'Mode tambah';
       document.getElementById('sdmForm').reset();
       document.getElementById('formEmployeeId').value = 'Dibuat otomatis saat disimpan';
+      ['formEmail', 'formTelepon', 'formStatusKerja'].forEach((id) => {
+        document.getElementById(id).disabled = false;
+      });
       showScreen('UI-K02-03');
     }
 
     function openUbahProfil() {
+      sdmFormMode = 'edit';
       renderJabatanOptions();
       document.getElementById('formTitle').innerText = `Ubah Profil: ${activeSDM.no}`;
+      document.getElementById('formDescription').innerText = 'Ubah nomor pegawai, nama, atau jabatan. Kontak dan status memiliki aksi terpisah.';
       document.getElementById('formModeBadge').innerText = 'Mode ubah';
       document.getElementById('formEmployeeId').value = activeSDM.id;
       document.getElementById('formNoIdentitas').value = activeSDM.no;
       document.getElementById('formNama').value = activeSDM.nama;
-      document.getElementById('formEmail').value = activeSDM.email;
-      document.getElementById('formTelepon').value = activeSDM.telp;
+      document.getElementById('formEmail').value = activeSDM.email || '';
+      document.getElementById('formTelepon').value = activeSDM.telp || '';
       document.getElementById('formJabatan').value = activeSDM.jabatanId;
       document.getElementById('formStatusKerja').value = activeSDM.status;
+      ['formEmail', 'formTelepon', 'formStatusKerja'].forEach((id) => {
+        document.getElementById(id).disabled = true;
+      });
       showScreen('UI-K02-03');
     }
 
-    function handleSaveSDM(e) {
+    async function handleSaveSDM(e) {
       e.preventDefault();
-      showToast('Profil berhasil disimpan');
-      showScreen('UI-K02-01');
-      loadDaftarSDM();
+      const submitButton = document.querySelector('#sdmForm button[type="submit"]');
+      const originalLabel = submitButton.textContent;
+      submitButton.disabled = true;
+      submitButton.textContent = 'Menyimpan...';
+
+      try {
+        const isEditing = sdmFormMode === 'edit';
+        const employeeId = document.getElementById('formEmployeeId').value;
+        const payload = {
+          nomorPegawai: document.getElementById('formNoIdentitas').value.trim(),
+          namaLengkap: document.getElementById('formNama').value.trim(),
+          jabatanId: document.getElementById('formJabatan').value,
+        };
+        const result = isEditing
+          ? await apiPatchJson(`/api/v1/sdm/${encodeURIComponent(employeeId)}`, payload)
+          : await apiPostJson('/api/v1/sdm', {
+              ...payload,
+              statusKerja: document.getElementById('formStatusKerja').value,
+              email: document.getElementById('formEmail').value.trim(),
+              nomorTelepon: document.getElementById('formTelepon').value.trim(),
+            });
+        if (!result.data || !result.data.employeeId) {
+          throw new Error('Perubahan mungkin tersimpan, tetapi respons server tidak memuat employeeId. Periksa detail sebelum mengirim ulang.');
+        }
+
+        if (isEditing && result.data.employeeId !== employeeId) {
+          throw new Error('Respons server mengembalikan employeeId yang berbeda dari profil yang sedang diubah.');
+        }
+
+        if (!isEditing) {
+          document.getElementById('searchQuery').value = '';
+          document.getElementById('filterArsip').value = 'semua';
+        }
+        showToast(result.message || (isEditing ? 'Profil berhasil diperbarui.' : 'Profil berhasil ditambahkan.'));
+        showScreen('UI-K02-01');
+        await loadDaftarSDM();
+        if (isEditing) await openDetail(result.data.employeeId);
+      } catch (error) {
+        console.error(sdmFormMode === 'edit' ? 'Gagal memperbarui profil SDM:' : 'Gagal menambahkan profil SDM:', error);
+        showToast(apiErrorMessage(error), true);
+      } finally {
+        submitButton.disabled = false;
+        submitButton.textContent = originalLabel;
+      }
     }
 
     // UI-K02-04: Master Jabatan
@@ -1103,12 +1197,51 @@
       showToast(`Jabatan "${val}" berhasil ditambahkan`);
     }
 
+    function openUbahStatus() {
+      if (!activeSDM) return;
+      const statusSelect = document.getElementById('statusBaruSelect');
+      const alternativeStatus = Array.from(statusSelect.options).find((option) => option.value !== activeSDM.status);
+      statusSelect.value = alternativeStatus ? alternativeStatus.value : '';
+      document.getElementById('statusTanggalEfektif').value = '';
+      document.getElementById('statusAlasan').value = '';
+      showScreen('UI-K02-05');
+    }
+
     // UI-K02-05: Status
-    function handleSaveStatus(e) {
+    async function handleSaveStatus(e) {
       e.preventDefault();
-      activeSDM.status = document.getElementById('statusBaruSelect').value;
-      showToast('Status kerja berhasil diperbarui');
-      openDetail(activeSDM.id);
+      if (!activeSDM) {
+        showToast('Pilih profil SDM terlebih dahulu.', true);
+        return;
+      }
+
+      const employeeId = activeSDM.id;
+      const submitButton = document.getElementById('statusSubmitButton');
+      const originalLabel = submitButton.textContent;
+      submitButton.disabled = true;
+      submitButton.textContent = 'Menyimpan...';
+
+      try {
+        const result = await apiPatchJson(`/api/v1/sdm/${encodeURIComponent(employeeId)}/status`, {
+          statusBaru: document.getElementById('statusBaruSelect').value,
+          tanggalEfektif: document.getElementById('statusTanggalEfektif').value,
+          alasanPerubahan: document.getElementById('statusAlasan').value.trim(),
+        });
+        if (!result.data || result.data.employeeId !== employeeId || !result.data.statusBaru) {
+          throw new Error('Status mungkin tersimpan, tetapi respons server tidak sesuai. Periksa detail profil sebelum mengirim ulang.');
+        }
+
+        showToast(result.message || 'Status kerja berhasil diperbarui.');
+        showScreen('UI-K02-02');
+        await loadDaftarSDM();
+        await openDetail(employeeId);
+      } catch (error) {
+        console.error('Gagal memperbarui status kerja:', error);
+        showToast(apiErrorMessage(error), true);
+      } finally {
+        submitButton.disabled = false;
+        submitButton.textContent = originalLabel;
+      }
     }
 
     // UI-K02-07: Hapus / Arsip
@@ -1123,12 +1256,33 @@
       openHapusDialog(activeSDM.id);
     }
 
-    function confirmHapusProfil() {
-      toggleModal('UI-K02-07', false);
-      activeSDM.isArsip = true;
-      showToast('Profil sudah dipakai modul lain, sehingga diarsipkan dan tidak dihapus permanen.');
-      showScreen('UI-K02-01');
-      loadDaftarSDM();
+    async function confirmHapusProfil() {
+      if (!activeSDM) return;
+      const employeeId = activeSDM.id;
+      const button = document.getElementById('confirmArchiveButton');
+      const originalLabel = button.textContent;
+      button.disabled = true;
+      button.textContent = 'Mengarsipkan...';
+
+      try {
+        const result = await apiDeleteJson(`/api/v1/sdm/${encodeURIComponent(employeeId)}`, {
+          alasan: 'Pengarsipan profil melalui aplikasi web',
+        });
+        if (!result.data || result.data.employeeId !== employeeId || result.data.isArsip !== true) {
+          throw new Error('Profil mungkin sudah diarsipkan, tetapi respons server tidak sesuai. Muat ulang daftar sebelum mencoba lagi.');
+        }
+
+        toggleModal('UI-K02-07', false);
+        showToast(result.message || 'Profil berhasil diarsipkan.');
+        showScreen('UI-K02-01');
+        await loadDaftarSDM();
+      } catch (error) {
+        console.error('Gagal mengarsipkan profil SDM:', error);
+        showToast(apiErrorMessage(error), true);
+      } finally {
+        button.disabled = false;
+        button.textContent = originalLabel;
+      }
     }
 
     function handleSaveSelfProfil(e) {
@@ -1139,10 +1293,12 @@
     }
 
     let toastTimer;
-    function showToast(msg) {
+    function showToast(msg, isError = false) {
       const t = document.getElementById('toast');
       t.innerText = msg;
-      t.className = 'mb-6 p-4 rounded-lg text-sm font-semibold shadow-sm bg-emerald-100 text-emerald-800 border border-emerald-200 block';
+      t.className = isError
+        ? 'mb-6 p-4 rounded-lg text-sm font-semibold shadow-sm bg-rose-100 text-rose-800 border border-rose-200 block'
+        : 'mb-6 p-4 rounded-lg text-sm font-semibold shadow-sm bg-emerald-100 text-emerald-800 border border-emerald-200 block';
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => t.className = 'hidden', 3500);
     }
