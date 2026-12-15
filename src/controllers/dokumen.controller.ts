@@ -23,6 +23,9 @@ const getJenisDokumen = (value: string | undefined): JenisDokumen | null => {
   return JENIS_DOKUMEN.find((jenis) => jenis === normalized) || null;
 };
 
+const getJenisDokumenParam = (value: string | string[] | undefined): JenisDokumen | null =>
+  getJenisDokumen(typeof value === 'string' ? value : undefined);
+
 export const parseDokumenUpload: RequestHandler = (req, res, next) => {
   const mimeType = req.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
   if (!MIME_TYPES.includes(mimeType as MimeType)) {
@@ -107,7 +110,7 @@ export const getDokumen = async (req: Request, res: Response) => {
 
 export const getDokumenFile = async (req: Request, res: Response) => {
   const employeeId = String(req.params.employeeId);
-  const jenisDokumen = getJenisDokumen(req.params.jenisDokumen);
+  const jenisDokumen = getJenisDokumenParam(req.params.jenisDokumen);
   if (!jenisDokumen) return invalidJenisDokumen(res);
 
   try {
@@ -139,7 +142,7 @@ export const getDokumenFile = async (req: Request, res: Response) => {
 
 const saveDokumen = async (req: Request, res: Response, replace: boolean) => {
   const employeeId = String(req.params.employeeId);
-  const jenisDokumen = getJenisDokumen(req.params.jenisDokumen);
+  const jenisDokumen = getJenisDokumenParam(req.params.jenisDokumen);
   if (!jenisDokumen) return invalidJenisDokumen(res);
 
   const mimeType = req.get('content-type')?.split(';', 1)[0].trim().toLowerCase() as MimeType;

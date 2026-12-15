@@ -171,8 +171,8 @@
         <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex flex-col justify-between">
           <div>
             <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 border-b border-slate-100 pb-2 mb-3">Kelengkapan Dokumen</h4>
-            <div id="docBadge" class="inline-block bg-rose-100 text-rose-700 text-[11px] font-bold px-2.5 py-1 rounded-full mb-2">Belum Lengkap</div>
-            <p class="text-xs text-slate-600 mb-4">3 dari 5 dokumen tersedia (daftar wajib sementara)</p>
+            <div id="docBadge" class="inline-block bg-slate-100 text-slate-600 text-[11px] font-bold px-2.5 py-1 rounded-full mb-2">Belum dimuat</div>
+            <p id="docSummaryText" class="text-xs text-slate-600 mb-4">Buka dokumen untuk memuat status kelengkapan.</p>
           </div>
           <button onclick="showScreen('UI-K02-06')" class="w-full border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs py-2 rounded-lg font-semibold">
             Dokumen & Kelengkapan
@@ -304,17 +304,18 @@
             </table>
           </div>
 
-          <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3 h-fit text-xs">
-            <h4 class="font-bold text-slate-900 text-sm">Tambah Jabatan</h4>
-            <p class="text-[11px] text-slate-500">Tambahkan pilihan jabatan baru ke daftar.</p>
+          <form id="jabatanForm" onsubmit="handleTambahJabatan(event)" class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3 h-fit text-xs">
+            <h4 id="jabatanFormTitle" class="font-bold text-slate-900 text-sm">Tambah Jabatan</h4>
+            <p id="jabatanFormDescription" class="text-[11px] text-slate-500">Tambahkan pilihan jabatan baru ke daftar.</p>
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Nama Jabatan *</label>
-              <input type="text" id="inputNamaJabatan" placeholder="Project Manager" class="w-full bg-white border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+              <input type="text" id="inputNamaJabatan" required maxlength="100" placeholder="Project Manager" class="w-full bg-white border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
             </div>
             <div class="flex justify-end gap-2 pt-2">
-              <button onclick="handleTambahJabatan()" class="w-full bg-indigo-950 hover:bg-slate-900 text-white py-2 rounded-lg font-semibold">Simpan Jabatan</button>
+              <button id="cancelJabatanEdit" type="button" onclick="resetJabatanForm()" class="hidden bg-slate-200 text-slate-700 px-3 py-2 rounded-lg font-semibold">Batal</button>
+              <button id="saveJabatanButton" type="submit" class="w-full bg-indigo-950 hover:bg-slate-900 text-white py-2 rounded-lg font-semibold">Simpan Jabatan</button>
             </div>
-          </div>
+          </form>
         </div>
       </div>
     </section>
@@ -365,9 +366,12 @@
         <div class="flex justify-between items-center border-b border-slate-100 pb-3">
           <div>
             <h3 class="text-xl font-bold text-slate-900" id="docHeaderTitle">Dokumen dan Kelengkapan: SDM-2026-001</h3>
-            <p class="text-xs text-slate-500">Lihat status kelengkapan dokumen, unggah berkas, dan pantau persyaratan SDM.</p>
+            <p class="text-xs text-slate-500">PDF, JPG, atau PNG maksimal 2 MB per dokumen.</p>
           </div>
-          <button onclick="showScreen('UI-K02-02')" class="bg-slate-200 text-slate-700 text-xs px-3 py-1.5 rounded-lg font-semibold">Kembali</button>
+          <div class="flex gap-2">
+            <button onclick="loadDokumen()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs px-3 py-1.5 rounded-lg font-semibold">Muat Ulang</button>
+            <button onclick="showScreen('UI-K02-02')" class="bg-slate-200 text-slate-700 text-xs px-3 py-1.5 rounded-lg font-semibold">Kembali</button>
+          </div>
         </div>
 
         <div class="overflow-x-auto rounded-lg border border-slate-200">
@@ -380,55 +384,12 @@
                 <th class="py-2.5 px-4 text-center">Aksi</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-200 text-slate-700">
-              <tr>
-                <td class="py-3 px-4 font-semibold">KTP</td>
-                <td class="py-3 px-4 text-emerald-600 font-bold">Tersedia</td>
-                <td class="py-3 px-4 font-mono">ktp_001.pdf</td>
-                <td class="py-3 px-4 text-center gap-1 flex justify-center">
-                  <button class="bg-slate-100 text-slate-700 border px-2 py-1 rounded text-[10px]">Lihat</button>
-                  <button class="bg-amber-50 text-amber-700 border border-amber-200 px-2 py-1 rounded text-[10px]">Ganti</button>
-                </td>
-              </tr>
-              <tr>
-                <td class="py-3 px-4 font-semibold">NPWP</td>
-                <td class="py-3 px-4 text-emerald-600 font-bold">Tersedia</td>
-                <td class="py-3 px-4 font-mono">npwp_001.pdf</td>
-                <td class="py-3 px-4 text-center gap-1 flex justify-center">
-                  <button class="bg-slate-100 text-slate-700 border px-2 py-1 rounded text-[10px]">Lihat</button>
-                  <button class="bg-amber-50 text-amber-700 border border-amber-200 px-2 py-1 rounded text-[10px]">Ganti</button>
-                </td>
-              </tr>
-              <tr>
-                <td class="py-3 px-4 font-semibold">Kartu Keluarga</td>
-                <td class="py-3 px-4 text-rose-600 font-bold">Belum tersedia</td>
-                <td class="py-3 px-4 text-slate-400">-</td>
-                <td class="py-3 px-4 text-center">
-                  <button class="bg-indigo-600 text-white px-3 py-1 rounded text-[10px] font-semibold">Unggah</button>
-                </td>
-              </tr>
-              <tr>
-                <td class="py-3 px-4 font-semibold">Ijazah</td>
-                <td class="py-3 px-4 text-emerald-600 font-bold">Tersedia</td>
-                <td class="py-3 px-4 font-mono">ijazah_001.pdf</td>
-                <td class="py-3 px-4 text-center gap-1 flex justify-center">
-                  <button class="bg-slate-100 text-slate-700 border px-2 py-1 rounded text-[10px]">Lihat</button>
-                  <button class="bg-amber-50 text-amber-700 border border-amber-200 px-2 py-1 rounded text-[10px]">Ganti</button>
-                </td>
-              </tr>
-              <tr>
-                <td class="py-3 px-4 font-semibold">Transkrip</td>
-                <td class="py-3 px-4 text-rose-600 font-bold">Belum tersedia</td>
-                <td class="py-3 px-4 text-slate-400">-</td>
-                <td class="py-3 px-4 text-center">
-                  <button class="bg-indigo-600 text-white px-3 py-1 rounded text-[10px] font-semibold">Unggah</button>
-                </td>
-              </tr>
-            </tbody>
+            <tbody id="tableDokumenBody" class="divide-y divide-slate-200 text-slate-700"></tbody>
           </table>
         </div>
       </div>
     </section>
+    <input id="dokumenFileInput" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" class="hidden" onchange="handleDokumenFileSelected(event)">
 
     <!-- ==================================================================== -->
     <!-- UI-K02-08 & UI-K02-09: PROFIL SAYA & UBAH PROFIL SAYA (SELF-SERVICE) -->
@@ -572,6 +533,18 @@
     let activeSDM = null;
     let detailRequestId = 0;
     let sdmFormMode = 'create';
+    let jabatanEditId = null;
+    const JENIS_DOKUMEN = [
+      { key: 'KTP', label: 'KTP' },
+      { key: 'NPWP', label: 'NPWP' },
+      { key: 'KARTU_KELUARGA', label: 'Kartu Keluarga' },
+      { key: 'IJAZAH', label: 'Ijazah' },
+      { key: 'TRANSKRIP', label: 'Transkrip' },
+    ];
+    let dokumenSdm = [];
+    let dokumenRequestId = 0;
+    let pendingDokumenType = null;
+    let dokumenMutationInProgress = false;
 
     // Token JWT F-1 disimpan di localStorage browser ini.
     const TOKEN_STORAGE_KEY = 'f2.jwtToken';
@@ -669,6 +642,10 @@
       if (screenId === 'UI-K02-01') document.getElementById('topBarTitle').innerText = 'Master SDM';
       if (screenId === 'UI-K02-04') document.getElementById('topBarTitle').innerText = 'Master Jabatan';
       if (screenId === 'UI-K02-08') document.getElementById('topBarTitle').innerText = 'Profil Saya';
+      if (screenId === 'UI-K02-06') {
+        document.getElementById('topBarTitle').innerText = 'Dokumen & Kelengkapan';
+        loadDokumen();
+      }
       if (screenId === 'UI-AUDIT') {
         document.getElementById('topBarTitle').innerText = 'Jejak Audit';
         loadAuditLogs();
@@ -731,6 +708,26 @@
 
     function apiGetJson(url) {
       return apiRequestJson(url);
+    }
+
+    async function apiGetBlob(url) {
+      if (location.protocol === 'file:') {
+        throw new Error('Buka halaman melalui http://localhost:8080 agar bisa memanggil API.');
+      }
+      if (!getToken()) {
+        throw new Error('Tempel token JWT dari F-1 di sidebar terlebih dahulu.');
+      }
+
+      const response = await apiFetch(url);
+      if (!response.ok) {
+        let result = null;
+        try { result = await response.json(); } catch { /* respons bukan JSON */ }
+        const error = new Error((result && result.message) || `Permintaan gagal (${response.status}).`);
+        error.status = response.status;
+        error.detail = result && result.detail;
+        throw error;
+      }
+      return response.blob();
     }
 
     async function apiPostJson(url, payload) {
@@ -968,6 +965,9 @@
       const contacts = [profile.email, profile.nomorTelepon].filter(Boolean);
       document.getElementById('detKontak').textContent = contacts.length ? contacts.join(' | ') : 'Tidak tersedia';
       document.getElementById('docHeaderTitle').textContent = `Dokumen dan Kelengkapan: ${profile.nomorPegawai || '—'}`;
+      document.getElementById('docBadge').textContent = 'Belum dimuat';
+      document.getElementById('docBadge').className = 'inline-block bg-slate-100 text-slate-600 text-[11px] font-bold px-2.5 py-1 rounded-full mb-2';
+      document.getElementById('docSummaryText').textContent = 'Buka dokumen untuk memuat status kelengkapan.';
       document.getElementById('statusSDMNama').textContent = `${profile.namaLengkap || '—'} (${profile.nomorPegawai || '—'})`;
       document.getElementById('statusSDMSaatIni').textContent = profile.statusKerja || '—';
     }
@@ -1103,6 +1103,205 @@
       }
     }
 
+    function setDocumentTableMessage(message, className = 'text-center py-4 text-slate-400') {
+      const row = document.createElement('tr');
+      const cell = document.createElement('td');
+      cell.colSpan = 4;
+      cell.className = className;
+      cell.textContent = message;
+      row.appendChild(cell);
+      document.getElementById('tableDokumenBody').replaceChildren(row);
+    }
+
+    function renderDocumentCompleteness(kelengkapan) {
+      const jumlah = Number(kelengkapan.jumlah);
+      const total = Number(kelengkapan.total);
+      if (!Number.isFinite(jumlah) || !Number.isFinite(total) || total < 1) {
+        throw new Error('Data kelengkapan dokumen dari server tidak valid.');
+      }
+
+      const lengkap = jumlah >= total;
+      const badge = document.getElementById('docBadge');
+      badge.textContent = lengkap ? 'Lengkap' : 'Belum Lengkap';
+      badge.className = lengkap
+        ? 'inline-block bg-emerald-100 text-emerald-700 text-[11px] font-bold px-2.5 py-1 rounded-full mb-2'
+        : 'inline-block bg-rose-100 text-rose-700 text-[11px] font-bold px-2.5 py-1 rounded-full mb-2';
+      document.getElementById('docSummaryText').textContent = `${jumlah} dari ${total} dokumen tersedia.`;
+    }
+
+    function renderDokumenSdm() {
+      const tbody = document.getElementById('tableDokumenBody');
+      tbody.replaceChildren();
+      const dokumenByType = new Map(dokumenSdm.map((dokumen) => [dokumen.jenisDokumen, dokumen]));
+
+      JENIS_DOKUMEN.forEach(({ key, label }) => {
+        const dokumen = dokumenByType.get(key);
+        const row = document.createElement('tr');
+
+        const typeCell = document.createElement('td');
+        typeCell.className = 'py-3 px-4 font-semibold';
+        typeCell.textContent = label;
+        row.appendChild(typeCell);
+
+        const statusCell = document.createElement('td');
+        statusCell.className = dokumen ? 'py-3 px-4 text-emerald-600 font-bold' : 'py-3 px-4 text-rose-600 font-bold';
+        statusCell.textContent = dokumen ? 'Tersedia' : 'Belum tersedia';
+        row.appendChild(statusCell);
+
+        const fileCell = document.createElement('td');
+        fileCell.className = dokumen ? 'py-3 px-4 font-mono break-all' : 'py-3 px-4 text-slate-400';
+        fileCell.textContent = dokumen ? dokumen.namaFile : '—';
+        row.appendChild(fileCell);
+
+        const actionCell = document.createElement('td');
+        actionCell.className = 'py-3 px-4 text-center whitespace-nowrap';
+        if (dokumen) {
+          const downloadButton = document.createElement('button');
+          downloadButton.className = 'bg-slate-100 text-slate-700 border px-2 py-1 rounded text-[10px]';
+          downloadButton.textContent = 'Unduh';
+          downloadButton.addEventListener('click', () => unduhDokumen(key, dokumen.namaFile));
+          actionCell.appendChild(downloadButton);
+        }
+
+        const uploadButton = document.createElement('button');
+        uploadButton.className = dokumen
+          ? 'ml-1 bg-amber-50 text-amber-700 border border-amber-200 px-2 py-1 rounded text-[10px]'
+          : 'bg-indigo-600 text-white px-3 py-1 rounded text-[10px] font-semibold';
+        uploadButton.textContent = dokumen ? 'Ganti' : 'Unggah';
+        uploadButton.addEventListener('click', () => pilihFileDokumen(key));
+        actionCell.appendChild(uploadButton);
+        row.appendChild(actionCell);
+        tbody.appendChild(row);
+      });
+    }
+
+    async function loadDokumen() {
+      const requestId = ++dokumenRequestId;
+      if (!activeSDM || !activeSDM.id) {
+        setDocumentTableMessage('Pilih profil SDM terlebih dahulu.', 'text-center py-4 text-rose-600');
+        return;
+      }
+
+      setDocumentTableMessage('Memuat daftar dokumen...');
+      try {
+        const result = await apiGetJson(`/api/v1/sdm/${encodeURIComponent(activeSDM.id)}/dokumen`);
+        if (requestId !== dokumenRequestId) return;
+        if (!Array.isArray(result.data) || !result.kelengkapan || typeof result.kelengkapan !== 'object') {
+          throw new Error('Format respons dokumen tidak sesuai.');
+        }
+        dokumenSdm = result.data;
+        renderDocumentCompleteness(result.kelengkapan);
+        renderDokumenSdm();
+      } catch (error) {
+        if (requestId !== dokumenRequestId) return;
+        console.error('Gagal memuat dokumen SDM:', error);
+        const badge = document.getElementById('docBadge');
+        badge.textContent = 'Tidak dapat dimuat';
+        badge.className = 'inline-block bg-rose-100 text-rose-700 text-[11px] font-bold px-2.5 py-1 rounded-full mb-2';
+        document.getElementById('docSummaryText').textContent = apiErrorMessage(error);
+        setDocumentTableMessage(apiErrorMessage(error), 'text-center py-4 text-rose-600');
+      }
+    }
+
+    function pilihFileDokumen(jenisDokumen) {
+      if (dokumenMutationInProgress) return;
+      if (!activeSDM || !activeSDM.id) {
+        showToast('Pilih profil SDM terlebih dahulu.', true);
+        return;
+      }
+
+      pendingDokumenType = jenisDokumen;
+      const input = document.getElementById('dokumenFileInput');
+      input.value = '';
+      input.click();
+    }
+
+    async function handleDokumenFileSelected(event) {
+      const input = event.currentTarget;
+      const file = input.files && input.files[0];
+      const jenisDokumen = pendingDokumenType;
+      pendingDokumenType = null;
+      input.value = '';
+      if (!file || !jenisDokumen) return;
+
+      if (file.size === 0 || file.size > 2 * 1024 * 1024) {
+        showToast('Pilih file dengan ukuran lebih dari 0 dan maksimal 2 MB.', true);
+        return;
+      }
+
+      const extension = file.name.split('.').pop().toLowerCase();
+      const mimeByExtension = {
+        pdf: 'application/pdf',
+        jpg: 'image/jpeg',
+        jpeg: 'image/jpeg',
+        png: 'image/png',
+      };
+      const allowedMimeTypes = ['application/pdf', 'image/jpeg', 'image/png'];
+      const mimeType = allowedMimeTypes.includes(file.type) ? file.type : mimeByExtension[extension];
+      if (!mimeType) {
+        showToast('Format file tidak didukung. Pilih PDF, JPG, atau PNG.', true);
+        return;
+      }
+
+      const safeFileName = file.name
+        .replace(/[\\/\r\n"]/g, '_')
+        .replace(/[^\x20-\x7E]/g, '_')
+        .slice(0, 255);
+      const isReplacement = dokumenSdm.some((dokumen) => dokumen.jenisDokumen === jenisDokumen);
+      const employeeId = activeSDM.id;
+      dokumenMutationInProgress = true;
+      setDocumentTableMessage(isReplacement ? 'Mengganti dokumen...' : 'Mengunggah dokumen...');
+
+      try {
+        const result = await apiRequestJson(
+          `/api/v1/sdm/${encodeURIComponent(employeeId)}/dokumen/${encodeURIComponent(jenisDokumen)}`,
+          {
+            method: isReplacement ? 'PUT' : 'POST',
+            headers: {
+              'Content-Type': mimeType,
+              'X-File-Name': safeFileName || 'dokumen',
+            },
+            body: file,
+          },
+        );
+        if (!result.data || result.data.jenisDokumen !== jenisDokumen || !result.kelengkapan) {
+          throw new Error('Perubahan mungkin tersimpan, tetapi respons server tidak sesuai. Muat ulang dokumen untuk memeriksa.');
+        }
+
+        showToast(result.message || (isReplacement ? 'Dokumen berhasil diganti.' : 'Dokumen berhasil diunggah.'));
+      } catch (error) {
+        console.error('Gagal menyimpan dokumen SDM:', error);
+        showToast(apiErrorMessage(error), true);
+      } finally {
+        dokumenMutationInProgress = false;
+        await loadDokumen();
+      }
+    }
+
+    async function unduhDokumen(jenisDokumen, namaFile) {
+      if (!activeSDM || !activeSDM.id) {
+        showToast('Pilih profil SDM terlebih dahulu.', true);
+        return;
+      }
+
+      try {
+        const blob = await apiGetBlob(
+          `/api/v1/sdm/${encodeURIComponent(activeSDM.id)}/dokumen/${encodeURIComponent(jenisDokumen)}`,
+        );
+        const objectUrl = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = objectUrl;
+        link.download = namaFile || 'dokumen';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      } catch (error) {
+        console.error('Gagal mengunduh dokumen SDM:', error);
+        showToast(apiErrorMessage(error), true);
+      }
+    }
+
     async function openTambahProfil() {
       if (masterJabatan.length === 0) await loadMasterJabatan();
       if (masterJabatan.length === 0) {
@@ -1194,6 +1393,17 @@
     function renderMasterJabatan() {
       const tbody = document.getElementById('tableJabatanBody');
       tbody.replaceChildren();
+      if (masterJabatan.length === 0) {
+        const row = document.createElement('tr');
+        const cell = document.createElement('td');
+        cell.colSpan = 3;
+        cell.className = 'text-center py-4 text-slate-400';
+        cell.textContent = 'Belum ada data jabatan.';
+        row.appendChild(cell);
+        tbody.appendChild(row);
+        return;
+      }
+
       masterJabatan.forEach((jabatan, idx) => {
         const row = document.createElement('tr');
         const numberCell = document.createElement('td');
@@ -1211,19 +1421,66 @@
         const editButton = document.createElement('button');
         editButton.className = 'bg-slate-100 border text-slate-700 px-2 py-0.5 rounded text-[11px]';
         editButton.textContent = 'Ubah';
+        editButton.setAttribute('aria-label', `Ubah jabatan ${jabatan.namaJabatan}`);
+        editButton.addEventListener('click', () => openEditJabatan(jabatan.jabatanId));
         actionCell.appendChild(editButton);
         row.appendChild(actionCell);
         tbody.appendChild(row);
       });
     }
 
-    function handleTambahJabatan() {
-      const val = document.getElementById('inputNamaJabatan').value.trim();
-      if (!val) return;
-      masterJabatan.push({ jabatanId: val, namaJabatan: val });
-      document.getElementById('inputNamaJabatan').value = '';
-      renderMasterJabatan();
-      showToast(`Jabatan "${val}" berhasil ditambahkan`);
+    function openEditJabatan(jabatanId) {
+      const jabatan = masterJabatan.find((item) => item.jabatanId === jabatanId);
+      if (!jabatan) {
+        showToast('Jabatan tidak ditemukan. Muat ulang daftar dan coba lagi.', true);
+        return;
+      }
+
+      jabatanEditId = jabatan.jabatanId;
+      document.getElementById('jabatanFormTitle').textContent = 'Ubah Jabatan';
+      document.getElementById('jabatanFormDescription').textContent = 'Ubah nama jabatan yang dipilih.';
+      document.getElementById('inputNamaJabatan').value = jabatan.namaJabatan;
+      document.getElementById('saveJabatanButton').textContent = 'Simpan Perubahan';
+      document.getElementById('cancelJabatanEdit').classList.remove('hidden');
+      document.getElementById('inputNamaJabatan').focus();
+    }
+
+    function resetJabatanForm() {
+      jabatanEditId = null;
+      document.getElementById('jabatanForm').reset();
+      document.getElementById('jabatanFormTitle').textContent = 'Tambah Jabatan';
+      document.getElementById('jabatanFormDescription').textContent = 'Tambahkan pilihan jabatan baru ke daftar.';
+      document.getElementById('saveJabatanButton').textContent = 'Simpan Jabatan';
+      document.getElementById('cancelJabatanEdit').classList.add('hidden');
+    }
+
+    async function handleTambahJabatan(e) {
+      e.preventDefault();
+      const namaJabatan = document.getElementById('inputNamaJabatan').value.trim();
+      const saveButton = document.getElementById('saveJabatanButton');
+      const editingId = jabatanEditId;
+      saveButton.disabled = true;
+      saveButton.textContent = editingId ? 'Menyimpan...' : 'Menambahkan...';
+
+      try {
+        const result = editingId
+          ? await apiPatchJson(`/api/v1/jabatan/${encodeURIComponent(editingId)}`, { namaJabatan })
+          : await apiPostJson('/api/v1/jabatan', { namaJabatan });
+        if (!result.data || !result.data.jabatanId || !result.data.namaJabatan) {
+          throw new Error('Perubahan mungkin tersimpan, tetapi respons server tidak memuat data jabatan yang valid.');
+        }
+
+        showToast(result.message || (editingId ? 'Jabatan berhasil diperbarui.' : 'Jabatan berhasil ditambahkan.'));
+        resetJabatanForm();
+        await loadMasterJabatan();
+        await loadDaftarSDM();
+      } catch (error) {
+        console.error(editingId ? 'Gagal memperbarui jabatan:' : 'Gagal menambahkan jabatan:', error);
+        showToast(apiErrorMessage(error), true);
+      } finally {
+        saveButton.disabled = false;
+        saveButton.textContent = jabatanEditId ? 'Simpan Perubahan' : 'Simpan Jabatan';
+      }
     }
 
     function openUbahStatus() {
