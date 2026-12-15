@@ -71,20 +71,25 @@
             <h3 class="text-2xl font-bold text-slate-900">Profil SDM dan Tenaga Ahli</h3>
             <p class="text-xs text-slate-500 mt-1">Daftar profil. Pilih Detail untuk melihat profil, riwayat status, dan dokumen.</p>
           </div>
-          <button onclick="openTambahProfil()" class="bg-indigo-950 hover:bg-slate-900 text-white text-xs px-4 py-2.5 rounded-lg font-semibold transition">
-            + Tambah Profil
-          </button>
+          <div class="flex gap-2">
+            <button onclick="loadDaftarSDM()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs px-4 py-2.5 rounded-lg font-semibold transition">
+              Muat Ulang
+            </button>
+            <button onclick="openTambahProfil()" class="bg-indigo-950 hover:bg-slate-900 text-white text-xs px-4 py-2.5 rounded-lg font-semibold transition">
+              + Tambah Profil
+            </button>
+          </div>
         </div>
 
         <!-- Filter & Search Bar -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
           <div class="md:col-span-2">
             <label class="block text-xs font-semibold text-slate-600 mb-1">Cari No. Pegawai / Nama</label>
-            <input type="text" id="searchQuery" oninput="loadDaftarSDM()" placeholder="Ketik no. pegawai atau nama..." class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+            <input type="text" id="searchQuery" placeholder="Ketik no. pegawai atau nama..." class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none">
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Tampilkan</label>
-            <select id="filterArsip" onchange="loadDaftarSDM()" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+            <select id="filterArsip" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none">
               <option value="semua">Semua data</option>
               <option value="arsip">Hanya Arsip</option>
             </select>
@@ -116,6 +121,7 @@
     <!-- UI-K02-02: DETAIL PROFIL SDM (COO / ADMIN)                           -->
     <!-- ==================================================================== -->
     <section id="UI-K02-02" class="space-y-6 hidden">
+      <div id="detailError" class="hidden rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700"></div>
       <div class="flex items-center justify-between">
         <div>
           <h3 class="text-2xl font-bold text-slate-900">Detail Profil</h3>
@@ -550,21 +556,10 @@
   <!-- LOGIKA STATE & SCRIPTS -->
   <script>
     // Master State Data
-    let masterJabatan = [
-      "Komisaris Utama", "Komisaris", "Chief Executive Officer", "Chief Technical Officer",
-      "Chief Operational Officer", "Project Manager", "IOT Technician", "Junior Programmer",
-      "Akuntansi", "Pajak", "Karyalaksana", "Administrasi", "Middle Programmer"
-    ];
-
-    let currentSDMList = [
-      { id: "01929b4a-5f10-7a22-9d44-3c8f1b2e7a90", no: "SDM-2026-001", nama: "Sandy Walsh", jabatan: "Project Manager", status: "Karyawan", email: "sandy.walsh@example.com", telp: "0812 0000 0001", isArsip: false },
-      { id: "01a1598a-6356-7933-8239-589944b35d30", no: "SDM-2026-002", nama: "Rina Maharani", jabatan: "Junior Programmer", status: "Kontrak", email: "rina.maharani@example.com", telp: "0812 0000 0002", isArsip: false },
-      { id: "01a1598a-7777-7933-8239-589944b35d31", no: "SDM-2026-003", nama: "Bagus Pratama", jabatan: "IOT Technician", status: "Tenaga Ahli", email: "bagus@example.com", telp: "0812 0000 0003", isArsip: false },
-      { id: "01a1598a-8888-7933-8239-589944b35d32", no: "SDM-2026-004", nama: "Dewi Lestari", jabatan: "Akuntansi", status: "Karyawan", email: "dewi@example.com", telp: "0812 0000 0004", isArsip: false },
-      { id: "01a1598a-9999-7933-8239-589944b35d33", no: "SDM-2026-005", nama: "Fajar Nugroho", jabatan: "Administrasi", status: "Mitra", email: "fajar@example.com", telp: "0812 0000 0005", isArsip: true }
-    ];
-
-    let activeSDM = currentSDMList[0];
+    let masterJabatan = [];
+    let currentSDMList = [];
+    let activeSDM = null;
+    let detailRequestId = 0;
 
     // Token JWT F-1 disimpan di localStorage browser ini.
     const TOKEN_STORAGE_KEY = 'f2.jwtToken';
@@ -679,6 +674,46 @@
       return fetch(url, { ...options, headers });
     }
 
+    async function apiGetJson(url) {
+      if (location.protocol === 'file:') {
+        throw new Error('Buka halaman melalui http://localhost:8080 agar bisa memanggil API.');
+      }
+      if (!getToken()) {
+        throw new Error('Tempel token JWT dari F-1 di sidebar terlebih dahulu.');
+      }
+
+      const response = await apiFetch(url);
+      let result = null;
+      try { result = await response.json(); } catch { /* respons bukan JSON */ }
+
+      if (!response.ok) {
+        const error = new Error((result && result.message) || `Permintaan gagal (${response.status}).`);
+        error.status = response.status;
+        throw error;
+      }
+      if (!result || typeof result !== 'object') {
+        throw new Error('Format respons API tidak valid.');
+      }
+      return result;
+    }
+
+    function apiErrorMessage(error) {
+      if (error.status === 401) return 'Token tidak valid atau kedaluwarsa. Login ulang ke F-1 lalu tempel token baru.';
+      if (error.status === 403) return 'Akses ditolak oleh server untuk peran pada token ini.';
+      if (error.status) return `${error.message} (${error.status})`;
+      return `Gagal menghubungi server F-2: ${error.message}`;
+    }
+
+    function setTableMessage(tbody, message, className = 'text-center py-6 text-slate-400') {
+      const row = document.createElement('tr');
+      const cell = document.createElement('td');
+      cell.colSpan = 6;
+      cell.className = className;
+      cell.textContent = message;
+      row.appendChild(cell);
+      tbody.replaceChildren(row);
+    }
+
     function setAuditMessage(message, className = 'text-center py-6 text-slate-400') {
       const tbody = document.getElementById('auditLogsBody');
       const row = document.createElement('tr');
@@ -771,59 +806,235 @@
     }
 
     // UI-K02-01: Load Tabel SDM
-    function loadDaftarSDM() {
+    function renderDaftarSDM() {
       const tbody = document.getElementById('tableSDMBody');
       const q = document.getElementById('searchQuery').value.toLowerCase();
       const filter = document.getElementById('filterArsip').value;
 
-      let filtered = currentSDMList.filter(item => {
+      const filtered = currentSDMList.filter(item => {
         const matchesQ = item.nama.toLowerCase().includes(q) || item.no.toLowerCase().includes(q);
         if (filter === 'arsip') return matchesQ && item.isArsip;
         return matchesQ;
       });
 
       if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-slate-400">Data profil tidak ditemukan.</td></tr>`;
+        setTableMessage(tbody, 'Data profil tidak ditemukan.');
         return;
       }
 
-      tbody.innerHTML = filtered.map((item, idx) => `
-        <tr class="hover:bg-slate-50 transition">
-          <td class="py-3 px-4 text-center">${idx + 1}</td>
-          <td class="py-3 px-4 font-mono font-semibold">${item.no}</td>
-          <td class="py-3 px-4 font-semibold text-slate-900 flex items-center gap-2">
-            ${item.nama}
-            ${item.isArsip ? '<span class="bg-slate-200 text-slate-600 text-[10px] px-1.5 py-0.5 rounded">Arsip</span>' : ''}
-          </td>
-          <td class="py-3 px-4">${item.jabatan}</td>
-          <td class="py-3 px-4">${item.status}</td>
-          <td class="py-3 px-4 text-center space-x-1">
-            <button onclick="openDetail('${item.id}')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] px-2.5 py-1 rounded border font-semibold">Detail</button>
-            <button onclick="openHapusDialog('${item.id}')" ${item.isArsip ? 'disabled class="opacity-40 bg-slate-100 text-slate-400 text-[11px] px-2.5 py-1 rounded border cursor-not-allowed"' : 'class="bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 text-[11px] px-2.5 py-1 rounded font-semibold"'}>Hapus</button>
-          </td>
-        </tr>
-      `).join('');
+      tbody.replaceChildren();
+      filtered.forEach((item, idx) => {
+        const row = document.createElement('tr');
+        row.className = 'hover:bg-slate-50 transition';
+
+        const numberCell = document.createElement('td');
+        numberCell.className = 'py-3 px-4 text-center';
+        numberCell.textContent = String(idx + 1);
+        row.appendChild(numberCell);
+
+        const employeeNumberCell = document.createElement('td');
+        employeeNumberCell.className = 'py-3 px-4 font-mono font-semibold';
+        employeeNumberCell.textContent = item.no;
+        row.appendChild(employeeNumberCell);
+
+        const nameCell = document.createElement('td');
+        nameCell.className = 'py-3 px-4 font-semibold text-slate-900';
+        nameCell.textContent = item.nama;
+        if (item.isArsip) {
+          const archiveBadge = document.createElement('span');
+          archiveBadge.className = 'ml-2 bg-slate-200 text-slate-600 text-[10px] px-1.5 py-0.5 rounded';
+          archiveBadge.textContent = 'Arsip';
+          nameCell.appendChild(archiveBadge);
+        }
+        row.appendChild(nameCell);
+
+        [item.jabatan, item.status].forEach((value) => {
+          const cell = document.createElement('td');
+          cell.className = 'py-3 px-4';
+          cell.textContent = value || '—';
+          row.appendChild(cell);
+        });
+
+        const actionsCell = document.createElement('td');
+        actionsCell.className = 'py-3 px-4 text-center space-x-1';
+        const detailButton = document.createElement('button');
+        detailButton.className = 'bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] px-2.5 py-1 rounded border font-semibold';
+        detailButton.textContent = 'Detail';
+        detailButton.addEventListener('click', () => openDetail(item.id));
+        actionsCell.appendChild(detailButton);
+
+        const archiveButton = document.createElement('button');
+        archiveButton.textContent = 'Hapus';
+        archiveButton.disabled = item.isArsip;
+        archiveButton.className = item.isArsip
+          ? 'opacity-40 bg-slate-100 text-slate-400 text-[11px] px-2.5 py-1 rounded border cursor-not-allowed'
+          : 'bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 text-[11px] px-2.5 py-1 rounded font-semibold';
+        archiveButton.addEventListener('click', () => openHapusDialog(item.id));
+        actionsCell.appendChild(archiveButton);
+        row.appendChild(actionsCell);
+        tbody.appendChild(row);
+      });
+    }
+
+    async function loadDaftarSDM() {
+      const tbody = document.getElementById('tableSDMBody');
+      setTableMessage(tbody, 'Memuat data profil SDM...');
+      try {
+        const result = await apiGetJson('/api/v1/sdm?includeArsip=true');
+        if (!Array.isArray(result.data)) {
+          throw new Error('Format respons daftar SDM tidak sesuai: properti data harus berupa array.');
+        }
+        currentSDMList = result.data.map((item) => ({
+          ...item,
+          id: item.employeeId,
+          no: item.nomorPegawai,
+          nama: item.namaLengkap,
+          status: item.statusKerja,
+          telp: item.nomorTelepon,
+        }));
+        renderDaftarSDM();
+      } catch (error) {
+        console.error('Gagal memuat daftar SDM:', error);
+        setTableMessage(tbody, apiErrorMessage(error), 'text-center py-6 text-rose-600');
+      }
+    }
+
+    function renderDetailProfil(profile) {
+      document.getElementById('detEmployeeId').textContent = profile.employeeId || '—';
+      document.getElementById('detNoIdentitas').textContent = profile.nomorPegawai || '—';
+      document.getElementById('detNama').textContent = profile.namaLengkap || '—';
+      document.getElementById('detJabatan').textContent = profile.jabatan || '—';
+      document.getElementById('detStatusKerja').textContent = profile.statusKerja || '—';
+      const contacts = [profile.email, profile.nomorTelepon].filter(Boolean);
+      document.getElementById('detKontak').textContent = contacts.length ? contacts.join(' | ') : 'Tidak tersedia';
+      document.getElementById('docHeaderTitle').textContent = `Dokumen dan Kelengkapan: ${profile.nomorPegawai || '—'}`;
+      document.getElementById('statusSDMNama').textContent = `${profile.namaLengkap || '—'} (${profile.nomorPegawai || '—'})`;
+      document.getElementById('statusSDMSaatIni').textContent = profile.statusKerja || '—';
+    }
+
+    function renderRiwayatStatus(riwayat) {
+      const tbody = document.getElementById('tableRiwayatBody');
+      tbody.replaceChildren();
+      if (riwayat.length === 0) {
+        const row = document.createElement('tr');
+        const cell = document.createElement('td');
+        cell.colSpan = 5;
+        cell.className = 'text-center py-4 text-slate-400';
+        cell.textContent = 'Belum ada riwayat perubahan status.';
+        row.appendChild(cell);
+        tbody.appendChild(row);
+        return;
+      }
+
+      riwayat.forEach((item) => {
+        const row = document.createElement('tr');
+        [item.statusLama, item.statusBaru, item.tanggalEfektif, item.alasanPerubahan, item.dilakukanOleh]
+          .forEach((value) => {
+            const cell = document.createElement('td');
+            cell.className = 'py-2.5 px-3 align-top';
+            cell.textContent = value || '—';
+            row.appendChild(cell);
+          });
+        tbody.appendChild(row);
+      });
     }
 
     // UI-K02-02: Detail Profil
-    function openDetail(id) {
-      activeSDM = currentSDMList.find(x => x.id === id) || currentSDMList[0];
-      document.getElementById('detEmployeeId').innerText = activeSDM.id;
-      document.getElementById('detNoIdentitas').innerText = activeSDM.no;
-      document.getElementById('detNama').innerText = activeSDM.nama;
-      document.getElementById('detJabatan').innerText = activeSDM.jabatan;
-      document.getElementById('detStatusKerja').innerText = activeSDM.status;
-      document.getElementById('detKontak').innerText = `${activeSDM.telp} | ${activeSDM.email}`;
-      document.getElementById('docHeaderTitle').innerText = `Dokumen dan Kelengkapan: ${activeSDM.no}`;
-      document.getElementById('statusSDMNama').innerText = `${activeSDM.nama} (${activeSDM.no})`;
-      document.getElementById('statusSDMSaatIni').innerText = activeSDM.status;
+    async function openDetail(id) {
+      const selectedProfile = currentSDMList.find((item) => item.id === id);
+      if (!selectedProfile) return;
+
+      activeSDM = selectedProfile;
+      const requestId = ++detailRequestId;
+      const errorBox = document.getElementById('detailError');
+      errorBox.classList.add('hidden');
+      errorBox.textContent = '';
+      renderDetailProfil({
+        employeeId: selectedProfile.id,
+        nomorPegawai: selectedProfile.no,
+        namaLengkap: selectedProfile.nama,
+        jabatan: selectedProfile.jabatan,
+        statusKerja: selectedProfile.status,
+        email: selectedProfile.email,
+        nomorTelepon: selectedProfile.telp,
+      });
+      renderRiwayatStatus([]);
+      document.getElementById('tableRiwayatBody').firstElementChild.firstElementChild.textContent = 'Memuat riwayat status...';
       showScreen('UI-K02-02');
+
+      try {
+        const result = await apiGetJson(`/api/v1/sdm/${encodeURIComponent(id)}`);
+        if (requestId !== detailRequestId) return;
+        if (!result.data || typeof result.data !== 'object' || Array.isArray(result.data)) {
+          throw new Error('Format respons detail SDM tidak sesuai: properti data harus berupa objek.');
+        }
+        if (!Array.isArray(result.data.riwayatStatus)) {
+          throw new Error('Format respons detail SDM tidak sesuai: riwayatStatus harus berupa array.');
+        }
+
+        const profile = result.data;
+        activeSDM = {
+          ...profile,
+          id: profile.employeeId,
+          no: profile.nomorPegawai,
+          nama: profile.namaLengkap,
+          status: profile.statusKerja,
+          telp: profile.nomorTelepon,
+        };
+        renderDetailProfil(profile);
+        renderRiwayatStatus(profile.riwayatStatus);
+      } catch (error) {
+        if (requestId !== detailRequestId) return;
+        console.error('Gagal memuat detail SDM:', error);
+        errorBox.textContent = apiErrorMessage(error);
+        errorBox.classList.remove('hidden');
+        renderRiwayatStatus([]);
+        document.getElementById('tableRiwayatBody').firstElementChild.firstElementChild.textContent = 'Riwayat status tidak dapat dimuat.';
+      }
     }
 
     // UI-K02-03: Form Tambah & Ubah Profil
     function renderJabatanOptions() {
       const select = document.getElementById('formJabatan');
-      select.innerHTML = masterJabatan.map(j => `<option value="${j}">${j}</option>`).join('');
+      select.replaceChildren();
+      masterJabatan.forEach((jabatan) => {
+        const option = document.createElement('option');
+        option.value = jabatan.jabatanId;
+        option.textContent = jabatan.namaJabatan;
+        select.appendChild(option);
+      });
+    }
+
+    async function loadMasterJabatan() {
+      const tbody = document.getElementById('tableJabatanBody');
+      tbody.replaceChildren();
+      const loadingRow = document.createElement('tr');
+      const loadingCell = document.createElement('td');
+      loadingCell.colSpan = 3;
+      loadingCell.className = 'text-center py-4 text-slate-400';
+      loadingCell.textContent = 'Memuat daftar jabatan...';
+      loadingRow.appendChild(loadingCell);
+      tbody.appendChild(loadingRow);
+
+      try {
+        const result = await apiGetJson('/api/v1/jabatan');
+        if (!Array.isArray(result.data)) {
+          throw new Error('Format respons jabatan tidak sesuai: properti data harus berupa array.');
+        }
+        masterJabatan = result.data;
+        renderMasterJabatan();
+        renderJabatanOptions();
+      } catch (error) {
+        console.error('Gagal memuat master jabatan:', error);
+        tbody.replaceChildren();
+        const errorRow = document.createElement('tr');
+        const errorCell = document.createElement('td');
+        errorCell.colSpan = 3;
+        errorCell.className = 'text-center py-4 text-rose-600';
+        errorCell.textContent = apiErrorMessage(error);
+        errorRow.appendChild(errorCell);
+        tbody.appendChild(errorRow);
+      }
     }
 
     function openTambahProfil() {
@@ -844,7 +1055,7 @@
       document.getElementById('formNama').value = activeSDM.nama;
       document.getElementById('formEmail').value = activeSDM.email;
       document.getElementById('formTelepon').value = activeSDM.telp;
-      document.getElementById('formJabatan').value = activeSDM.jabatan;
+      document.getElementById('formJabatan').value = activeSDM.jabatanId;
       document.getElementById('formStatusKerja').value = activeSDM.status;
       showScreen('UI-K02-03');
     }
@@ -859,21 +1070,34 @@
     // UI-K02-04: Master Jabatan
     function renderMasterJabatan() {
       const tbody = document.getElementById('tableJabatanBody');
-      tbody.innerHTML = masterJabatan.map((j, idx) => `
-        <tr>
-          <td class="py-2.5 px-3 text-center">${idx + 1}</td>
-          <td class="py-2.5 px-3 font-semibold text-slate-800">${j}</td>
-          <td class="py-2.5 px-3 text-center">
-            <button class="bg-slate-100 border text-slate-700 px-2 py-0.5 rounded text-[11px]">Ubah</button>
-          </td>
-        </tr>
-      `).join('');
+      tbody.replaceChildren();
+      masterJabatan.forEach((jabatan, idx) => {
+        const row = document.createElement('tr');
+        const numberCell = document.createElement('td');
+        numberCell.className = 'py-2.5 px-3 text-center';
+        numberCell.textContent = String(idx + 1);
+        row.appendChild(numberCell);
+
+        const nameCell = document.createElement('td');
+        nameCell.className = 'py-2.5 px-3 font-semibold text-slate-800';
+        nameCell.textContent = jabatan.namaJabatan;
+        row.appendChild(nameCell);
+
+        const actionCell = document.createElement('td');
+        actionCell.className = 'py-2.5 px-3 text-center';
+        const editButton = document.createElement('button');
+        editButton.className = 'bg-slate-100 border text-slate-700 px-2 py-0.5 rounded text-[11px]';
+        editButton.textContent = 'Ubah';
+        actionCell.appendChild(editButton);
+        row.appendChild(actionCell);
+        tbody.appendChild(row);
+      });
     }
 
     function handleTambahJabatan() {
       const val = document.getElementById('inputNamaJabatan').value.trim();
       if (!val) return;
-      masterJabatan.push(val);
+      masterJabatan.push({ jabatanId: val, namaJabatan: val });
       document.getElementById('inputNamaJabatan').value = '';
       renderMasterJabatan();
       showToast(`Jabatan "${val}" berhasil ditambahkan`);
@@ -931,9 +1155,15 @@
         storeToken(getToken());
         updateTokenState();
       });
+      tokenInput.addEventListener('change', () => {
+        loadDaftarSDM();
+        loadMasterJabatan();
+      });
       updateTokenState();
       loadDaftarSDM();
-      renderMasterJabatan();
+      loadMasterJabatan();
+      document.getElementById('searchQuery').addEventListener('input', renderDaftarSDM);
+      document.getElementById('filterArsip').addEventListener('change', renderDaftarSDM);
     });
   </script>
 </body>

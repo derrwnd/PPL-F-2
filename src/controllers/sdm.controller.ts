@@ -107,7 +107,8 @@ export const getSdmById = async (req: Request, res: Response) => {
 
     const riwayat = await pool.query(
       `SELECT riwayat_id AS "riwayatId", status_lama AS "statusLama", status_baru AS "statusBaru",
-              tanggal_efektif AS "tanggalEfektif", alasan_perubahan AS "alasanPerubahan", created_at AS "createdAt"
+              tanggal_efektif AS "tanggalEfektif", alasan_perubahan AS "alasanPerubahan",
+              dilakukan_oleh AS "dilakukanOleh", created_at AS "createdAt"
        FROM riwayat_status WHERE employee_id = $1 ORDER BY created_at DESC`,
       [employeeId],
     );
