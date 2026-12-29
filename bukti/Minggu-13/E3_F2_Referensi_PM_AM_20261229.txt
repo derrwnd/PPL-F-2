@@ -1,0 +1,25 @@
+Minggu 13 | Uji referensi SDM PM dan AM dari VM Azure E-3 ke F-2 Render
+29 Desember 2026, 13.38 WIB | Ananda Rizky Maulana, E-3
+
+Cuplikan dari keluaran terminal diag-20261229-133756-600832.txt.
+Pengujian langsung sebelum migrasi konfigurasi E-3. Kedua permintaan
+menggunakan sesi PM F-1 SnapDeploy. Kredensial dan header autentikasi
+tidak disertakan. CID adalah X-Correlation-Id.
+
+E-3 saat pengujian  9d1de8e731c615a3a59093af43cbf9a723e536cb
+F-2 menurut tim    main, eaa67b07717890540cb1b2c78c448be25618bdae
+Kontrak F-2        OpenAPI v1.3.0
+Base URL           https://ppl-f2-sdm.onrender.com/api/v1
+
+--- Cuplikan log ---
+2026-12-29T13:38:07+07:00 | GET ppl-f2-sdm.onrender.com/api/v1/referensi/sdm/01929b4a-5f10-7a22-9d44-3c8f1b2e7a98 | HTTP 200 JSON | 1.385s | CID e3-m13-45832d22492147bf | balasan sama
+2026-12-29T13:38:07+07:00 | F-2 | field employeeId tersedia = True
+2026-12-29T13:38:07+07:00 | F-2 PM | employeeId cocok
+2026-12-29T13:38:07+07:00 | GET ppl-f2-sdm.onrender.com/api/v1/referensi/sdm/01929b4a-5f10-7a22-9d44-3c8f1b2e7a97 | HTTP 200 JSON | 0.054s | CID e3-m13-59f5ddcbc23946c8 | balasan sama
+2026-12-29T13:38:07+07:00 | F-2 | field employeeId tersedia = True
+2026-12-29T13:38:07+07:00 | F-2 AM | employeeId cocok
+--- Akhir cuplikan ---
+
+Hasil uji ulang 2/2 sesuai. Kedua employeeId cocok dengan referensi
+proyek 202601 di D-1 Vercel. Kedua CID balasan sama dengan CID kirim.
+Pengujian ini belum mencakup tampilan Ringkasan Data E-3 setelah migrasi.
